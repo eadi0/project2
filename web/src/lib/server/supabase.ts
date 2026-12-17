@@ -30,6 +30,7 @@ export function bearerToken(req: Request): string | null {
 export function dbErrorCode(message: string | undefined): { code: string; detail?: string } {
   const known = [
     "NOT_SIGNED_IN",
+    "NOT_ADMIN",
     "EMPTY_CART",
     "INVALID_QTY",
     "INVALID_ADDRESS",

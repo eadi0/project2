@@ -55,11 +55,11 @@ project2/
 ### Admin (`/admin`, role = admin only)
 | Route | Page | Step |
 |---|---|---|
-| `/admin` | Dashboard: today's orders, revenue, low stock | 4 |
-| `/admin/products` | Add/edit kit, prices per size, recipe steps, video link, active toggle | 4 |
-| `/admin/orders` | Order list, status update (packed → shipped → delivered) | 4 |
-| `/admin/stock` | Stock per variant, low-stock alerts | 4 |
-| `/admin/subscriptions` | Active student boxes, next dispatch date | 4 |
+| `/admin` | Dashboard: today's orders, revenue, to-do counts, packing list, low stock | 4 ✅ |
+| `/admin/products` | Add/edit kit, prices per size, recipe steps, video link, active toggle | 4 ✅ |
+| `/admin/orders` | Order list, search, status update with note, cancel + refund | 4 ✅ |
+| `/admin/stock` | Stock per size: add arrived packets, set counted stock, low-stock filter | 4 ✅ |
+| `/admin/boxes` | Student boxes, next delivery dates, create due box orders now | 4 ✅ |
 
 ### Mobile app (Expo) — step 5
 Tabs: **Home · Kits · Cart · Orders · Account**, plus product, recipe (with video),
@@ -75,7 +75,7 @@ checkout, OTP login. Same Supabase backend, Razorpay React Native SDK for UPI in
 - `addresses`, `orders`, `order_items`, `order_events` (tracking timeline)
 - `subscription_plans`, `subscriptions`, `subscription_items`
 - `place_order()` SQL function: checks stock, decrements it, creates order + items in one transaction
-- RLS: catalog is public read; users read/write only their own orders and addresses; admins can do everything
+- RLS: catalog is public read; users read/write only their own orders and addresses; admins read everything and change data only through checked `admin_*` functions
 
 Money is stored in **paise** (integers) everywhere.
 

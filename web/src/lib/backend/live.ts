@@ -4,7 +4,7 @@ import type { Serves } from "../types";
 import { BackendError, type AppUser, type Backend } from "./types";
 
 let client: SupabaseClient | null = null;
-function sb(): SupabaseClient {
+export function sb(): SupabaseClient {
   client ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   return client;
 }
@@ -37,11 +37,11 @@ async function api<T>(path: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-const ORDER_COLUMNS =
+export const ORDER_COLUMNS =
   "id,order_no,status,payment_method,payment_status,subtotal,discount,delivery_fee,total,address,created_at,subscription_id,deliver_on," +
   "order_items(slug,name_en,name_hi,serves,qty,unit_price),order_events(status,note,created_at)";
 
-type OrderRow = {
+export type OrderRow = {
   id: string;
   order_no: number;
   status: OrderStatus;
@@ -59,7 +59,7 @@ type OrderRow = {
   order_events: { status: OrderStatus; note: string | null; created_at: string }[];
 };
 
-function toOrder(r: OrderRow): Order {
+export function toOrder(r: OrderRow): Order {
   return {
     id: r.id,
     orderNo: r.order_no,

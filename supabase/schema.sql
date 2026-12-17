@@ -566,17 +566,253 @@ begin
   return n;
 end $$;
 
+-- ─── Admin ───────────────────────────────────────────────────────────────
+-- Admins read through RLS (the "or is_admin()" policies) and change data only
+-- through these functions, so every change is checked and orders keep their timeline.
+-- Make someone an admin in the SQL editor:
+--   update profiles set role = 'admin' where phone = '91XXXXXXXXXX';
+
+create function require_admin() returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not is_admin() then raise exception 'NOT_ADMIN'; end if;
+end $$;
+
+-- numbers for /admin; "today" follows the database timezone (set it to Asia/Kolkata)
+create function admin_dashboard() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_today date := current_date;
+begin
+  perform require_admin();
+  return jsonb_build_object(
+    'today_orders', (select count(*) from orders where created_at::date = v_today and status <> 'cancelled'),
+    'today_revenue', (select coalesce(sum(total), 0) from orders
+                        where created_at::date = v_today and status <> 'cancelled'
+                          and (payment_status = 'paid' or payment_method = 'cod')),
+    'week_revenue', (select coalesce(sum(total), 0) from orders
+                        where created_at::date > v_today - 7 and status <> 'cancelled'
+                          and (payment_status = 'paid' or payment_method = 'cod')),
+    'to_confirm', (select count(*) from orders where status = 'placed'
+                     and (payment_method = 'cod' or payment_status = 'paid')),
+    'awaiting_payment', (select count(*) from orders where status = 'placed'
+                           and payment_method = 'upi' and payment_status <> 'paid'),
+    'to_pack', (select count(*) from orders where status = 'confirmed'),
+    'to_ship', (select count(*) from orders where status = 'packed'),
+    'on_the_way', (select count(*) from orders where status in ('shipped', 'out_for_delivery')),
+    'refunds_due', (select count(*) from orders where status = 'cancelled' and payment_status = 'paid'),
+    'active_boxes', (select count(*) from subscriptions where status = 'active'),
+    'paused_boxes', (select count(*) from subscriptions where status = 'paused'),
+    'low_stock', coalesce((
+      select jsonb_agg(jsonb_build_object('sku', pv.sku, 'name_en', p.name_en, 'name_hi', p.name_hi,
+                                          'serves', pv.serves, 'stock', pv.stock) order by pv.stock, pv.sku)
+      from product_variants pv join products p on p.id = pv.product_id
+      where p.is_active and pv.stock <= 10), '[]'),
+    -- what to pack: confirmed orders, summed per packet
+    'packing', coalesce((
+      select jsonb_agg(x order by x.sku) from (
+        select pv.sku, oi.name_en, oi.name_hi, oi.serves, sum(oi.qty)::int as qty
+        from order_items oi join orders o on o.id = oi.order_id join product_variants pv on pv.id = oi.variant_id
+        where o.status = 'confirmed' and (o.deliver_on is null or o.deliver_on <= v_today + 2)
+        group by 1, 2, 3, 4) x), '[]'));
+end $$;
+
+-- move an order forward (placed → confirmed → packed → shipped → out_for_delivery → delivered) or cancel it
+create function admin_set_order_status(p_order uuid, p_status order_status, p_note text default null)
+returns orders
+language plpgsql security definer set search_path = public as $$
+declare
+  o orders;
+  v_flow constant order_status[] := array['placed', 'confirmed', 'packed', 'shipped', 'out_for_delivery', 'delivered'];
+begin
+  perform require_admin();
+  select * into o from orders where id = p_order for update;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  if o.status in ('delivered', 'cancelled') then raise exception 'ORDER_CLOSED'; end if;
+
+  if p_status = 'cancelled' then
+    update orders set status = 'cancelled' where id = p_order returning * into o;
+    perform restock_order(p_order);
+  else
+    if array_position(v_flow, p_status) <= array_position(v_flow, o.status) then
+      raise exception 'BAD_STATUS';
+    end if;
+    if o.payment_method = 'upi' and o.payment_status <> 'paid' then raise exception 'NOT_PAID'; end if;
+    update orders set
+      status = p_status,
+      -- cash is collected at the door
+      payment_status = case when p_status = 'delivered' and payment_method = 'cod' then 'paid' else payment_status end
+    where id = p_order returning * into o;
+  end if;
+
+  if nullif(trim(p_note), '') is not null then
+    update order_events set note = left(trim(p_note), 200)
+      where id = (select max(id) from order_events where order_id = p_order);
+  end if;
+  return o;
+end $$;
+
+-- after refunding a cancelled UPI order in the Razorpay dashboard
+create function admin_mark_refunded(p_order uuid) returns orders
+language plpgsql security definer set search_path = public as $$
+declare o orders;
+begin
+  perform require_admin();
+  update orders set payment_status = 'refunded'
+    where id = p_order and status = 'cancelled' and payment_status = 'paid'
+    returning * into o;
+  if not found then raise exception 'CANNOT_REFUND'; end if;
+  insert into order_events (order_id, status, note) values (p_order, 'cancelled', 'Refunded');
+  return o;
+end $$;
+
+-- stock: add what arrived (safe while orders are coming in) or set a counted number
+create function admin_add_stock(p_sku text, p_delta int) returns int
+language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  perform require_admin();
+  if p_delta is null or p_delta = 0 or abs(p_delta) > 10000 then raise exception 'INVALID_STOCK'; end if;
+  update product_variants set stock = stock + p_delta where sku = p_sku returning stock into v;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  return v;
+exception when check_violation then
+  raise exception 'INVALID_STOCK';
+end $$;
+
+create function admin_set_stock(p_sku text, p_stock int) returns int
+language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  perform require_admin();
+  if p_stock is null or p_stock < 0 or p_stock > 100000 then raise exception 'INVALID_STOCK'; end if;
+  update product_variants set stock = p_stock where sku = p_sku returning stock into v;
+  if not found then raise exception 'NOT_FOUND'; end if;
+  return v;
+end $$;
+
+-- creates (p_new) or updates a kit with its sizes and recipe, in the same shape as kits.json.
+-- Sizes can be added or re-priced but not removed (old orders point at them): set stock to 0 instead.
+create function admin_save_product(p jsonb, p_new boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_slug text := p->>'slug';
+  v_method text;
+  v jsonb;
+  v_sizes int[];
+begin
+  perform require_admin();
+  if v_slug is null or v_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' or length(v_slug) > 60 then
+    raise exception 'INVALID_PRODUCT:slug';
+  end if;
+  if coalesce(trim(p#>>'{name,en}'), '') = '' or coalesce(trim(p#>>'{name,hi}'), '') = '' then
+    raise exception 'INVALID_PRODUCT:name';
+  end if;
+  if coalesce(p->>'category', '') not in ('curry', 'biryani', 'dal') then raise exception 'INVALID_PRODUCT:category'; end if;
+  if (p->>'spice') !~ '^[123]$' then raise exception 'INVALID_PRODUCT:spice'; end if;
+  if (p->>'cookMinutes') !~ '^[0-9]{1,3}$' or (p->>'cookMinutes')::int not between 1 and 240 then
+    raise exception 'INVALID_PRODUCT:cookMinutes';
+  end if;
+  if coalesce(p->>'color', '') !~ '^#[0-9A-Fa-f]{6}$' then raise exception 'INVALID_PRODUCT:color'; end if;
+  if nullif(p->>'videoUrl', '') is not null and p->>'videoUrl' !~ '^https://' then
+    raise exception 'INVALID_PRODUCT:videoUrl';
+  end if;
+  if jsonb_typeof(p->'inside') <> 'array' or jsonb_typeof(p->'youNeed') <> 'array'
+     or jsonb_typeof(p->'recipe') <> 'object' or jsonb_typeof(p->'variants') <> 'array' then
+    raise exception 'INVALID_PRODUCT:shape';
+  end if;
+  -- sizes: 1, 2 or 4, no repeats, price > 0, mrp >= price
+  select array_agg((x->>'serves')::int) into v_sizes from jsonb_array_elements(p->'variants') x;
+  if v_sizes is null or exists (
+       select 1 from jsonb_array_elements(p->'variants') x
+       where (x->>'serves') not in ('1', '2', '4')
+          or (x->>'price') !~ '^[0-9]{1,7}$' or (x->>'price')::int <= 0
+          or (x->>'mrp') !~ '^[0-9]{1,7}$' or (x->>'mrp')::int < (x->>'price')::int)
+     or (select count(distinct s) from unnest(v_sizes) s) <> cardinality(v_sizes) then
+    raise exception 'INVALID_PRODUCT:price';
+  end if;
+
+  select id into v_id from products where slug = v_slug for update;
+  if p_new and v_id is not null then raise exception 'SLUG_TAKEN'; end if;
+  if not p_new and v_id is null then raise exception 'NOT_FOUND'; end if;
+  if not p_new and exists (
+       select 1 from product_variants pv where pv.product_id = v_id and pv.serves <> all (v_sizes)) then
+    raise exception 'INVALID_PRODUCT:sizes';
+  end if;
+
+  if p_new then
+    insert into products (slug, name_en, name_hi, category, is_veg, spice_level, cook_minutes, sort_order)
+      values (v_slug, '', '', 'curry', true, 1, 1, (select coalesce(max(sort_order), 0) + 1 from products))
+      returning id into v_id;
+  end if;
+
+  update products set
+    name_en = trim(p#>>'{name,en}'), name_hi = trim(p#>>'{name,hi}'),
+    tagline_en = coalesce(p#>>'{tagline,en}', ''), tagline_hi = coalesce(p#>>'{tagline,hi}', ''),
+    description_en = coalesce(p#>>'{description,en}', ''), description_hi = coalesce(p#>>'{description,hi}', ''),
+    category = (p->>'category')::kit_category,
+    is_veg = coalesce((p->>'isVeg')::boolean, true),
+    spice_level = (p->>'spice')::smallint,
+    cook_minutes = (p->>'cookMinutes')::smallint,
+    color = p->>'color',
+    video_url = nullif(p->>'videoUrl', ''),
+    inside = p->'inside',
+    you_need = p->'youNeed',
+    is_bestseller = coalesce((p->>'bestseller')::boolean, false),
+    is_active = coalesce((p->>'active')::boolean, true)
+  where id = v_id;
+
+  for v in select * from jsonb_array_elements(p->'variants') loop
+    insert into product_variants (product_id, serves, price, mrp, stock, sku)
+      values (v_id, (v->>'serves')::smallint, (v->>'price')::int, (v->>'mrp')::int, 0, v_slug || '-' || (v->>'serves') || 'p')
+      on conflict (product_id, serves) do update set price = excluded.price, mrp = excluded.mrp;
+  end loop;
+
+  delete from recipe_steps where product_id = v_id;
+  foreach v_method in array array['gas', 'induction', 'cooker'] loop
+    insert into recipe_steps (product_id, method, position, text_en, text_hi)
+      select v_id, v_method::cook_method, (s.ord - 1)::smallint, trim(s.step->>'en'), trim(s.step->>'hi')
+      from jsonb_array_elements(coalesce(p->'recipe'->v_method, '[]')) with ordinality as s(step, ord)
+      where coalesce(trim(s.step->>'en'), '') <> '';
+  end loop;
+  return v_slug;
+end $$;
+
+create function admin_set_product_active(p_slug text, p_active boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  update products set is_active = p_active where slug = p_slug;
+  if not found then raise exception 'NOT_FOUND'; end if;
+end $$;
+
+-- "create this week's box orders now" (the same job pg_cron runs daily)
+create function admin_generate_box_orders() returns int
+language plpgsql security definer set search_path = public as $$
+begin
+  perform require_admin();
+  return generate_box_orders();
+end $$;
+
 -- function permissions: Postgres lets everyone execute new functions by default
 revoke execute on function cart_lines(jsonb), restock_order(uuid), log_order_event(),
   mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders(),
   place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid), clean_address(jsonb),
   box_lines(uuid), create_box_order(uuid, date), check_box_kits(subscription_plans, text[]), my_box(),
   create_subscription(text, text[], int, jsonb, payment_method), update_box_kits(text[]),
-  skip_next_box(), pause_box(), resume_box(), cancel_box(), generate_box_orders()
+  skip_next_box(), pause_box(), resume_box(), cancel_box(), generate_box_orders(),
+  require_admin(), admin_dashboard(), admin_set_order_status(uuid, order_status, text), admin_mark_refunded(uuid),
+  admin_add_stock(text, int), admin_set_stock(text, int), admin_save_product(jsonb, boolean),
+  admin_set_product_active(text, boolean), admin_generate_box_orders()
   from public, anon, authenticated;
 grant execute on function place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid),
   create_subscription(text, text[], int, jsonb, payment_method), update_box_kits(text[]),
-  skip_next_box(), pause_box(), resume_box(), cancel_box()
+  skip_next_box(), pause_box(), resume_box(), cancel_box(),
+  -- admin_* check is_admin() themselves
+  admin_dashboard(), admin_set_order_status(uuid, order_status, text), admin_mark_refunded(uuid),
+  admin_add_stock(text, int), admin_set_stock(text, int), admin_save_product(jsonb, boolean),
+  admin_set_product_active(text, boolean), admin_generate_box_orders()
   to authenticated;
 grant execute on function mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders(),
   generate_box_orders()
@@ -596,15 +832,11 @@ alter table subscriptions      enable row level security;
 alter table subscription_items enable row level security;
 alter table payment_attempts   enable row level security;  -- no policies: server (service role) only
 
--- catalog: anyone can read; only admins write
+-- catalog: anyone can read; admins change it through the admin_* functions
 create policy "catalog read" on products           for select using (is_active or is_admin());
 create policy "variants read" on product_variants  for select using (true);
 create policy "steps read" on recipe_steps         for select using (true);
 create policy "plans read" on subscription_plans   for select using (is_active or is_admin());
-create policy "catalog admin" on products          for all using (is_admin()) with check (is_admin());
-create policy "variants admin" on product_variants for all using (is_admin()) with check (is_admin());
-create policy "steps admin" on recipe_steps        for all using (is_admin()) with check (is_admin());
-create policy "plans admin" on subscription_plans  for all using (is_admin()) with check (is_admin());
 
 -- profile: own row (role can't be self-promoted: column grant below)
 create policy "own profile" on profiles for select using (id = auth.uid() or is_admin());
@@ -614,9 +846,9 @@ grant update (name) on profiles to authenticated;
 
 create policy "own addresses" on addresses for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- orders: created only via place_order(); users read own; admins read/update all
+-- orders: created only via place_order(); users read own, admins read all;
+-- status changes go through admin_set_order_status()
 create policy "own orders" on orders for select using (user_id = auth.uid() or is_admin());
-create policy "admin orders" on orders for update using (is_admin());
 create policy "own order items" on order_items for select
   using (exists (select 1 from orders o where o.id = order_id and (o.user_id = auth.uid() or is_admin())));
 create policy "own order events" on order_events for select
@@ -624,6 +856,5 @@ create policy "own order events" on order_events for select
 
 -- boxes: customers read their own and change them only through the box functions
 create policy "own subs" on subscriptions for select using (user_id = auth.uid() or is_admin());
-create policy "admin subs" on subscriptions for update using (is_admin());
 create policy "own sub items" on subscription_items for select
   using (exists (select 1 from subscriptions s where s.id = subscription_id and (s.user_id = auth.uid() or is_admin())));

@@ -33,6 +33,9 @@ the full flow before any accounts exist.
    (daily). It creates each week's box order 2 days before delivery.
 5. Set the database timezone to India so "today" matches your customers:
    `alter database postgres set timezone to 'Asia/Kolkata';`
+6. Make yourself an admin: log in on the site once with your phone, then run
+   `update profiles set role = 'admin' where phone = '91XXXXXXXXXX';`
+   An **Admin** button then shows in the header (`/admin`).
 
 ### 2. Razorpay
 1. Dashboard → API keys: copy the key id and secret (use test mode first).
@@ -55,6 +58,32 @@ After editing `web/src/data/kits.json`, regenerate the seed with `node supabase/
   browser closes. Closing the payment sheet keeps the order with a **Pay now** button.
 - Every status change is written to `order_events`, which is the tracking timeline.
 
+## Admin panel (`/admin`)
+
+For the shop team, on phone or laptop. The labels are in English; kit names follow the language toggle.
+
+- **Dashboard:** today's orders and sales, the to-do counts (confirm, pack, send), refunds to make,
+  a **packing list** (packets needed for confirmed orders) and low stock (10 or fewer).
+- **Orders:** filter by step, search by order no. or phone. Move an order forward
+  (confirm → packed → shipped → out for delivery → delivered) with an optional note that the
+  customer sees on their timeline, or cancel it.
+  - Cancelling puts the packets back into stock.
+  - A cancelled UPI order that was paid needs a refund in the Razorpay dashboard; then press **Mark refunded**.
+  - Cash orders are marked paid when delivered.
+  - Unpaid UPI orders can't be moved forward.
+- **Products:** add or edit a kit: names (EN/HI), prices and MRP per size, what's inside,
+  what to add, recipe steps for gas / induction / cooker, video link, bestseller, show/hide.
+  Changes show on the shop right away. A new kit starts hidden with 0 stock.
+- **Stock:** **Add** when packets arrive, **Set count** after counting the shelf.
+- **Student boxes:** every box with its kits, day and address, and a button that creates the due
+  weekly orders now (the same job pg_cron runs).
+
+Every admin change goes through a checked SQL function (`admin_*` in `schema.sql`). Admins can read all
+orders, but even they can't edit tables directly, and customers can't call these functions.
+
+In demo mode, log in with **9000000000** (OTP 123456) to see the admin panel with the demo orders.
+Product edits there stay in that browser; the shop pages keep showing `kits.json`.
+
 ## How the student box works
 
 - Plans live in `web/src/data/plans.json` (Starter 3 kits −10%, Student 5 kits −15%,
@@ -74,5 +103,5 @@ After editing `web/src/data/kits.json`, regenerate the seed with `node supabase/
 - [x] Step 1: catalog, product page with recipe guide + QR, cooking mode, cart, EN/HI toggle, DB schema
 - [x] Step 2: phone OTP login, checkout (Razorpay UPI + COD), order history, reorder, tracking, cancel
 - [x] Step 3: student weekly box: build a box, weekly orders, change kits / skip / pause / cancel
-- [ ] Step 4: admin panel
+- [x] Step 4: admin panel: dashboard + packing list, orders, products, stock, student boxes
 - [ ] Step 5: Expo mobile app

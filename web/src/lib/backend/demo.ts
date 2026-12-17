@@ -11,6 +11,7 @@ import {
   type OrderStatus,
   type Subscription,
 } from "../orders";
+import type { AdminKit } from "../admin/types";
 import type { Kit, Plan } from "../types";
 import { BackendError, type AppUser, type Backend } from "./types";
 
@@ -22,16 +23,34 @@ import { BackendError, type AppUser, type Backend } from "./types";
 export const DEMO_OTP = "123456";
 const KEY = "mk-demo-v1";
 
-type DemoOrder = Order & { userId: string };
-type DemoSub = Omit<Subscription, "orders"> & { userId: string; plan: Plan };
-type Store = {
+/** in demo mode this phone number logs in as the shop admin */
+export const DEMO_ADMIN_PHONE = "9000000000";
+const START_STOCK = 100;
+
+export type DemoOrder = Order & { userId: string };
+export type DemoSub = Omit<Subscription, "orders"> & { userId: string; plan: Plan };
+export type Store = {
   user: AppUser | null;
   addresses: (Address & { userId: string })[];
   orders: DemoOrder[];
   subs?: DemoSub[];
+  /** packets left per SKU; missing means START_STOCK */
+  stock?: Record<string, number>;
+  /** admin's product edits (the shop pages keep reading kits.json) */
+  catalog?: AdminKit[];
 };
 
-function load(): Store {
+export const skuFor = (slug: string, serves: number) => `${slug}-${serves}p`;
+export const stockOf = (s: Store, sku: string) => s.stock?.[sku] ?? START_STOCK;
+export function putStock(s: Store, sku: string, n: number) {
+  s.stock = { ...s.stock, [sku]: n };
+}
+/** mirrors restock_order() */
+export function restock(s: Store, o: Order) {
+  for (const i of o.items) putStock(s, skuFor(i.slug, i.serves), stockOf(s, skuFor(i.slug, i.serves)) + i.qty);
+}
+
+export function load(): Store {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return JSON.parse(raw);
@@ -41,7 +60,7 @@ function load(): Store {
   return { user: null, addresses: [], orders: [] };
 }
 
-function save(s: Store) {
+export function save(s: Store) {
   localStorage.setItem(KEY, JSON.stringify(s));
 }
 
@@ -63,16 +82,18 @@ function updateOrder(id: string, fn: (o: Order) => void) {
   save(s);
 }
 
-async function loadKits() {
+export async function loadKits() {
   return (await import("@/data/kits.json")).default as Kit[];
 }
 
 /** mirrors create_box_order(): one week of a box as an order, discount applied, free delivery */
-function makeBoxOrder(s: Store, sub: DemoSub, kits: Kit[], deliverOn: string): DemoOrder {
+export function makeBoxOrder(s: Store, sub: DemoSub, kits: Kit[], deliverOn: string): DemoOrder {
   const items = sub.kitSlugs.flatMap((slug) => {
     const kit = kits.find((k) => k.slug === slug);
     const v = kit?.variants.find((x) => x.serves === sub.plan.serves);
-    return kit && v ? [{ slug, name: kit.name, serves: v.serves, qty: 1, unitPrice: v.price }] : [];
+    if (!kit || !v || stockOf(s, skuFor(slug, v.serves)) < 1) return [];
+    putStock(s, skuFor(slug, v.serves), stockOf(s, skuFor(slug, v.serves)) - 1);
+    return [{ slug, name: kit.name, serves: v.serves, qty: 1, unitPrice: v.price }];
   });
   const subtotal = items.reduce((n, i) => n + i.unitPrice, 0);
   const total = boxTotal(subtotal, sub.plan.discountPct);
@@ -110,7 +131,7 @@ function changeSub(fn: (sub: DemoSub) => void) {
   save(s);
 }
 
-function setStatus(o: Order, status: OrderStatus) {
+export function setStatus(o: Order, status: OrderStatus) {
   o.status = status;
   o.events.push({ status, note: null, createdAt: now() });
 }
@@ -174,7 +195,15 @@ export const demoBackend: Backend = {
     });
     const subtotal = lines.reduce((n, l) => n + l.unitPrice * l.qty, 0);
     const deliveryFee = subtotal >= FREE_DELIVERY_ABOVE ? 0 : DELIVERY_FEE;
+    const wanted = new Map<string, number>();
+    for (const l of lines) wanted.set(skuFor(l.slug, l.serves), (wanted.get(skuFor(l.slug, l.serves)) ?? 0) + l.qty);
+    for (const l of lines) {
+      if (stockOf(s, skuFor(l.slug, l.serves)) < wanted.get(skuFor(l.slug, l.serves))!) {
+        throw new BackendError("OUT_OF_STOCK", l.name.en);
+      }
+    }
     if (payment === "cod" && subtotal + deliveryFee > COD_LIMIT) throw new BackendError("COD_LIMIT");
+    for (const [sku, qty] of wanted) putStock(s, sku, stockOf(s, sku) - qty);
 
     const { id: _id, ...addr } = address;
     const order: DemoOrder = {
@@ -230,12 +259,15 @@ export const demoBackend: Backend = {
     return s.orders.find((o) => o.id === id && o.userId === s.user?.id) ?? null;
   },
   async cancelOrder(id) {
-    updateOrder(id, (o) => {
-      if (!["placed", "confirmed"].includes(o.status) || o.paymentStatus === "paid") {
-        throw new BackendError("CANNOT_CANCEL");
-      }
-      setStatus(o, "cancelled");
-    });
+    const s = load();
+    const o = s.orders.find((x) => x.id === id && x.userId === s.user?.id);
+    if (!o) throw new BackendError("NOT_FOUND");
+    if (!["placed", "confirmed"].includes(o.status) || o.paymentStatus === "paid") {
+      throw new BackendError("CANNOT_CANCEL");
+    }
+    setStatus(o, "cancelled");
+    restock(s, o);
+    save(s);
   },
 
   async getSubscription() {
@@ -309,7 +341,8 @@ export const demoBackend: Backend = {
     const s = load();
     const sub = liveSub(s);
     if (sub.status !== "active") throw new BackendError("NOT_ACTIVE");
-    makeBoxOrder(s, sub, await loadKits(), sub.nextDeliveryOn);
+    const o = makeBoxOrder(s, sub, await loadKits(), sub.nextDeliveryOn);
+    if (o.items.length === 0) s.orders.shift(); // every kit out of stock: no box that week
     sub.nextDeliveryOn = addDays(sub.nextDeliveryOn, 7);
     save(s);
   },

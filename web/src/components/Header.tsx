@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { adminBackend } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { T, useLang, type DictKey } from "@/lib/i18n";
@@ -96,6 +97,25 @@ function LoginLink() {
   );
 }
 
+/** shop staff get a shortcut to the admin panel */
+function AdminLink() {
+  const { user } = useAuth();
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (user) adminBackend.isAdmin().then((ok) => live && setAdmin(ok), () => {});
+    return () => {
+      live = false;
+    };
+  }, [user]);
+  if (!user || !admin) return null;
+  return (
+    <Link href="/admin" className="rounded-full bg-masala px-3 py-2 text-xs font-bold text-cream">
+      Admin
+    </Link>
+  );
+}
+
 export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-cream-dark bg-cream/95 backdrop-blur">
@@ -125,6 +145,7 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <AdminLink />
           <LangToggle />
           <LoginLink />
           <span className="hidden md:block">
