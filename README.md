@@ -98,10 +98,42 @@ Product edits there stay in that browser; the shop pages keep showing `kits.json
 - Customers can change kits, skip a week, pause, resume or cancel on `/student-box/manage`.
   The tables are read-only for customers; every change goes through a checked SQL function.
 
+## Mobile app (`mobile/`)
+
+Expo (SDK 58, expo-router). The app reuses the website's code from `web/src/lib`
+(dictionary, cart, order rules, demo + live backends), so a rule changed there changes
+in both. Install both folders once:
+
+```bash
+cd web && npm install
+cd ../mobile && npm install
+npx expo start
+```
+
+Scan the QR code with **Expo Go** (Android/iOS). With no keys it runs in demo mode,
+same as the website (OTP `123456`).
+
+To connect it to the real backend, copy `mobile/.env.example` to `mobile/.env.local`
+and fill in the Supabase URL + anon key and the website URL.
+
+- **Screens:** tabs Home · Kits · Cart · Orders · Account; kit page, cooking mode
+  (screen stays on), checkout, OTP login, order tracking, student box + manage.
+- **Orders** go through the website's `/api` routes, exactly like the website.
+- **UPI:** the app opens the website's `/pay` page in a secure browser sheet. Razorpay
+  Checkout runs there (it opens GPay/PhonePe on the phone), the server checks the
+  payment signature, and the sheet returns to the app (`masalakit://pay`). The app then
+  re-reads the order, so a closed sheet never loses a payment. No Razorpay key is in the app.
+- **Builds for the stores:** `npm install -g eas-cli`, `eas login`, `eas build:configure`,
+  then `eas build -p android` (Play Store AAB) and `eas build -p ios`. Set the same
+  `EXPO_PUBLIC_*` values as EAS environment variables. App id: `in.masalakit.app`.
+- The app's icon and splash are still Expo's placeholders; replace `mobile/assets/*`
+  before publishing (step 6).
+- Checks: `npx tsc --noEmit` and `npx expo lint` in `mobile/`.
+
 ## Status
 
 - [x] Step 1: catalog, product page with recipe guide + QR, cooking mode, cart, EN/HI toggle, DB schema
 - [x] Step 2: phone OTP login, checkout (Razorpay UPI + COD), order history, reorder, tracking, cancel
 - [x] Step 3: student weekly box: build a box, weekly orders, change kits / skip / pause / cancel
 - [x] Step 4: admin panel: dashboard + packing list, orders, products, stock, student boxes
-- [ ] Step 5: Expo mobile app
+- [x] Step 5: Expo mobile app (Android + iOS): same features as the website, shares its code

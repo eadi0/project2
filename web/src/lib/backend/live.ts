@@ -1,11 +1,33 @@
-import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type Session, type SupabaseClient, type SupabaseClientOptions } from "@supabase/supabase-js";
 import type { Address, BoxStatus, Order, OrderStatus, Subscription } from "../orders";
 import type { Serves } from "../types";
 import { BackendError, type AppUser, type Backend } from "./types";
 
+type LiveConfig = {
+  supabaseUrl?: string;
+  anonKey?: string;
+  /** where /api/* lives: "" on the website, the site's URL in the mobile app */
+  apiBase: string;
+  upiEnabled: boolean;
+  auth?: SupabaseClientOptions<"public">["auth"];
+};
+
+let config: LiveConfig = {
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  apiBase: "",
+  upiEnabled: Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID),
+};
+
+/** The mobile app points the live backend at its own keys and the website's API. */
+export function configureLive(c: Partial<LiveConfig>) {
+  config = { ...config, ...c };
+  client = null;
+}
+
 let client: SupabaseClient | null = null;
 export function sb(): SupabaseClient {
-  client ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  client ??= createClient(config.supabaseUrl!, config.anonKey!, config.auth ? { auth: config.auth } : undefined);
   return client;
 }
 
@@ -23,7 +45,7 @@ async function token(): Promise<string> {
 async function api<T>(path: string, body: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(config.apiBase + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` },
       body: JSON.stringify(body),
@@ -109,7 +131,9 @@ type SubRow = {
 
 export const liveBackend: Backend = {
   mode: "live",
-  upiEnabled: Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID),
+  get upiEnabled() {
+    return config.upiEnabled;
+  },
 
   async getUser() {
     const { data } = await sb().auth.getSession();
@@ -162,7 +186,7 @@ export const liveBackend: Backend = {
   },
   async confirmPayment(_orderId, result) {
     if ("demo" in result) return;
-    const res = await fetch("/api/payments/verify", {
+    const res = await fetch(config.apiBase + "/api/payments/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(result),

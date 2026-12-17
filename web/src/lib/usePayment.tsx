@@ -15,7 +15,7 @@ declare global {
   }
 }
 
-function loadRazorpay(): Promise<RazorpayCtor> {
+export function loadRazorpay(): Promise<RazorpayCtor> {
   if (window.Razorpay) return Promise.resolve(window.Razorpay);
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");

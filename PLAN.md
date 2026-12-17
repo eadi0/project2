@@ -31,7 +31,7 @@ project2/
 │       ├── components/     UI pieces
 │       ├── data/kits.json  catalog seed (single source for seed.sql + offline mode)
 │       └── lib/            data access, i18n, cart, supabase client
-└── mobile/                 Expo app (step 5)
+└── mobile/                 Expo app (reuses web/src/lib)
 ```
 
 ## 3. Page list
@@ -61,9 +61,12 @@ project2/
 | `/admin/stock` | Stock per size: add arrived packets, set counted stock, low-stock filter | 4 ✅ |
 | `/admin/boxes` | Student boxes, next delivery dates, create due box orders now | 4 ✅ |
 
-### Mobile app (Expo) — step 5
-Tabs: **Home · Kits · Cart · Orders · Account**, plus product, recipe (with video),
-checkout, OTP login. Same Supabase backend, Razorpay React Native SDK for UPI intent.
+### Mobile app (Expo) — step 5 ✅
+Tabs: **Home · Kits · Cart · Orders · Account**, plus kit page, cooking mode (with video),
+checkout, OTP login, order tracking, student box + manage. Same Supabase backend and
+`/api` routes; shares the website's `lib` code. UPI runs Razorpay Checkout on the
+website's `/pay` page in a browser sheet that returns to the app, so no native
+Razorpay SDK or key is needed in the app.
 
 ## 4. Data model (Supabase)
 
@@ -88,7 +91,7 @@ Money is stored in **paise** (integers) everywhere.
    Razorpay webhook to mark paid, order history, reorder, tracking.
 3. **Student box subscription** — plans, kit picker, Razorpay subscriptions, pause/skip.
 4. **Admin panel** — products, variants/stock, orders, subscriptions.
-5. **Mobile app** — Expo app with the same features.
+5. **Mobile app** ✅ — Expo app with the same features.
 6. **Launch** — real photos, videos, SEO, analytics, PWA install, legal pages (FSSAI no., refund policy).
 
 ## 6. Design
