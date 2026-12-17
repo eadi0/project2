@@ -91,6 +91,99 @@ const DICT = {
   "cart.checkout": { en: "Checkout", hi: "चेकआउट" },
   "cart.remove": { en: "Remove", hi: "हटाएँ" },
 
+
+  "auth.title": { en: "Login with your phone", hi: "फ़ोन से लॉगिन करें" },
+  "auth.sub": { en: "We'll send a 6-digit OTP. No password needed.", hi: "हम 6 अंकों का OTP भेजेंगे। पासवर्ड की ज़रूरत नहीं।" },
+  "auth.phone": { en: "Mobile number", hi: "मोबाइल नंबर" },
+  "auth.send": { en: "Send OTP", hi: "OTP भेजें" },
+  "auth.otp": { en: "Enter OTP", hi: "OTP डालें" },
+  "auth.sentto": { en: "Sent to", hi: "भेजा गया" },
+  "auth.change": { en: "Change", hi: "बदलें" },
+  "auth.verify": { en: "Verify & continue", hi: "वेरिफ़ाई करें" },
+  "auth.resend": { en: "Resend OTP", hi: "OTP दोबारा भेजें" },
+  "auth.resendin": { en: "Resend in", hi: "दोबारा भेजें" },
+  "auth.logout": { en: "Log out", hi: "लॉग आउट" },
+  "auth.demo": { en: "Demo mode: use OTP 123456. No real SMS or payment.", hi: "डेमो मोड: OTP 123456 डालें। असली SMS या पेमेंट नहीं होगा।" },
+  "auth.badphone": { en: "Enter a valid 10-digit mobile number", hi: "सही 10 अंकों का मोबाइल नंबर डालें" },
+
+  "co.title": { en: "Checkout", hi: "चेकआउट" },
+  "co.address": { en: "Delivery address", hi: "डिलीवरी पता" },
+  "co.newaddr": { en: "+ Add new address", hi: "+ नया पता जोड़ें" },
+  "co.useaddr": { en: "Use this address", hi: "यह पता इस्तेमाल करें" },
+  "co.name": { en: "Full name", hi: "पूरा नाम" },
+  "co.phone": { en: "Phone", hi: "फ़ोन" },
+  "co.line1": { en: "Room no., hostel / PG name", hi: "रूम नंबर, हॉस्टल / पीजी का नाम" },
+  "co.line2": { en: "Area, landmark (optional)", hi: "इलाका, लैंडमार्क (वैकल्पिक)" },
+  "co.city": { en: "City", hi: "शहर" },
+  "co.pincode": { en: "Pincode", hi: "पिनकोड" },
+  "co.label.Hostel": { en: "Hostel", hi: "हॉस्टल" },
+  "co.label.PG": { en: "PG", hi: "पीजी" },
+  "co.label.Home": { en: "Home", hi: "घर" },
+  "co.save": { en: "Save for next time", hi: "अगली बार के लिए सेव करें" },
+  "co.payment": { en: "Payment", hi: "पेमेंट" },
+  "co.upi": { en: "UPI / Cards / Netbanking", hi: "UPI / कार्ड / नेटबैंकिंग" },
+  "co.upi.sub": { en: "GPay, PhonePe, Paytm — pay securely with Razorpay", hi: "GPay, PhonePe, Paytm — Razorpay से सुरक्षित पेमेंट" },
+  "co.cod": { en: "Cash on delivery", hi: "कैश ऑन डिलीवरी" },
+  "co.cod.sub": { en: "Pay cash or UPI to the delivery person", hi: "डिलीवरी वाले को कैश या UPI दें" },
+  "co.cod.limit": { en: "Not available above ₹1000", hi: "₹1000 से ऊपर उपलब्ध नहीं" },
+  "co.upi.off": { en: "Online payment not set up yet", hi: "ऑनलाइन पेमेंट अभी चालू नहीं" },
+  "co.summary": { en: "Order summary", hi: "ऑर्डर सारांश" },
+  "co.place": { en: "Place order", hi: "ऑर्डर करें" },
+  "co.pay": { en: "Pay", hi: "पेमेंट करें" },
+  "co.placing": { en: "Placing order…", hi: "ऑर्डर हो रहा है…" },
+  "co.fix": { en: "Please check the highlighted fields", hi: "लाल फ़ील्ड ठीक करें" },
+
+  "pay.demo.title": { en: "Demo UPI payment", hi: "डेमो UPI पेमेंट" },
+  "pay.demo.sub": { en: "In the live app Razorpay opens here with GPay / PhonePe / Paytm.", hi: "असली ऐप में यहाँ Razorpay खुलेगा — GPay / PhonePe / Paytm के साथ।" },
+  "pay.demo.ok": { en: "Pay successfully", hi: "पेमेंट सफल करें" },
+  "pay.demo.fail": { en: "Simulate failure", hi: "पेमेंट फ़ेल करें" },
+  "pay.now": { en: "Pay now", hi: "अभी पेमेंट करें" },
+  "pay.pending": { en: "Payment pending. Pay within 30 minutes or the order is cancelled.", hi: "पेमेंट बाकी है। 30 मिनट में पेमेंट करें, नहीं तो ऑर्डर रद्द हो जाएगा।" },
+
+  "ord.title": { en: "My orders", hi: "मेरे ऑर्डर" },
+  "ord.empty": { en: "No orders yet.", hi: "अभी तक कोई ऑर्डर नहीं।" },
+  "ord.track": { en: "Track order", hi: "ऑर्डर ट्रैक करें" },
+  "ord.reorder": { en: "Reorder", hi: "फिर से मँगाएँ" },
+  "ord.placed": { en: "Order placed! 🎉", hi: "ऑर्डर हो गया! 🎉" },
+  "ord.placed.sub": { en: "We'll pack your kits soon. Track the status here.", hi: "हम जल्द आपकी किट्स पैक करेंगे। स्टेटस यहाँ देखें।" },
+  "ord.no": { en: "Order", hi: "ऑर्डर" },
+  "ord.items": { en: "Items", hi: "सामान" },
+  "ord.deliverto": { en: "Delivering to", hi: "डिलीवरी पता" },
+  "ord.cancel": { en: "Cancel order", hi: "ऑर्डर रद्द करें" },
+  "ord.cancel.confirm": { en: "Cancel this order?", hi: "यह ऑर्डर रद्द करें?" },
+  "ord.notfound": { en: "Order not found.", hi: "ऑर्डर नहीं मिला।" },
+  "ord.refresh": { en: "Refresh", hi: "रीफ़्रेश" },
+
+  "st.placed": { en: "Order placed", hi: "ऑर्डर हो गया" },
+  "st.confirmed": { en: "Confirmed", hi: "कन्फ़र्म" },
+  "st.packed": { en: "Packed", hi: "पैक हो गया" },
+  "st.shipped": { en: "Shipped", hi: "भेज दिया" },
+  "st.out_for_delivery": { en: "Out for delivery", hi: "डिलीवरी पर निकला" },
+  "st.delivered": { en: "Delivered", hi: "डिलीवर हो गया" },
+  "st.cancelled": { en: "Cancelled", hi: "रद्द" },
+  "ps.pending": { en: "Payment pending", hi: "पेमेंट बाकी" },
+  "ps.paid": { en: "Paid", hi: "पेमेंट हो गया" },
+  "ps.failed": { en: "Payment failed", hi: "पेमेंट फ़ेल" },
+  "ps.refunded": { en: "Refunded", hi: "रिफ़ंड हो गया" },
+  "ps.cod": { en: "Cash on delivery", hi: "कैश ऑन डिलीवरी" },
+
+  "err.NOT_SIGNED_IN": { en: "Please log in again.", hi: "कृपया दोबारा लॉगिन करें।" },
+  "err.EMPTY_CART": { en: "Your cart is empty.", hi: "आपका कार्ट खाली है।" },
+  "err.INVALID_QTY": { en: "Quantity must be 1 to 20.", hi: "मात्रा 1 से 20 के बीच हो।" },
+  "err.INVALID_ADDRESS": { en: "Please check your address.", hi: "कृपया अपना पता जाँचें।" },
+  "err.OUT_OF_STOCK": { en: "Sorry, this kit just went out of stock:", hi: "माफ़ करें, यह किट अभी स्टॉक में नहीं है:" },
+  "err.ITEM_UNAVAILABLE": { en: "An item in your cart is no longer available.", hi: "कार्ट का एक सामान अब उपलब्ध नहीं है।" },
+  "err.COD_LIMIT": { en: "Cash on delivery is only for orders up to ₹1000.", hi: "कैश ऑन डिलीवरी सिर्फ़ ₹1000 तक के ऑर्डर पर है।" },
+  "err.CANNOT_CANCEL": { en: "This order can't be cancelled now.", hi: "यह ऑर्डर अब रद्द नहीं हो सकता।" },
+  "err.UPI_UNAVAILABLE": { en: "Online payment isn't available. Choose cash on delivery.", hi: "ऑनलाइन पेमेंट उपलब्ध नहीं। कैश ऑन डिलीवरी चुनें।" },
+  "err.PAYMENT_INIT_FAILED": { en: "Couldn't start the payment. Your order is saved — try 'Pay now'.", hi: "पेमेंट शुरू नहीं हो पाया। ऑर्डर सेव है — 'अभी पेमेंट करें' दबाएँ।" },
+  "err.PAYMENT_VERIFY_FAILED": { en: "We're confirming your payment. This page updates in a minute.", hi: "हम आपका पेमेंट कन्फ़र्म कर रहे हैं। एक मिनट में अपडेट होगा।" },
+  "err.OTP_INVALID": { en: "Wrong or expired OTP.", hi: "गलत या पुराना OTP।" },
+  "err.OTP_SEND_FAILED": { en: "Couldn't send OTP. Try again.", hi: "OTP नहीं भेज पाए। फिर कोशिश करें।" },
+  "err.OTP_RATE_LIMIT": { en: "Too many attempts. Wait a minute and try again.", hi: "बहुत ज़्यादा कोशिशें। एक मिनट रुककर फिर करें।" },
+  "err.NETWORK": { en: "No connection. Check your internet.", hi: "कनेक्शन नहीं। इंटरनेट जाँचें।" },
+  "err.UNKNOWN": { en: "Something went wrong. Please try again.", hi: "कुछ गड़बड़ हुई। फिर कोशिश करें।" },
+
   "footer.made": { en: "Made for hostels, PGs and first kitchens.", hi: "हॉस्टल, पीजी और पहली रसोई के लिए।" },
 } satisfies Record<string, Bi>;
 
@@ -148,4 +241,24 @@ export function ServesLabel({ serves }: { serves: number }) {
   const { lang } = useLang();
   if (lang === "hi") return <>{serves} {serves === 1 ? "व्यक्ति" : "लोगों"} के लिए</>;
   return <>for {serves} {serves === 1 ? "person" : "people"}</>;
+}
+
+/** Error code from the backend → translated message key. */
+export function errorKey(code: string): DictKey {
+  const key = `err.${code}`;
+  return key in DICT ? (key as DictKey) : "err.UNKNOWN";
+}
+
+export function useFormatDate() {
+  const { lang } = useLang();
+  return useCallback(
+    (iso: string) =>
+      new Date(iso).toLocaleString(lang === "hi" ? "hi-IN" : "en-IN", {
+        day: "numeric",
+        month: "short",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    [lang],
+  );
 }

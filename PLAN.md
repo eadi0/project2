@@ -44,10 +44,10 @@ project2/
 | `/kits/[slug]` | Product: size 1/2/4, add to cart, what's inside, what you need, recipe tabs (gas / induction / cooker), QR code | 1 ✅ |
 | `/recipe/[slug]` | QR target: video + step-by-step, big text, works while cooking | 1 ✅ |
 | `/cart` | Cart: qty, size, totals, free delivery threshold | 1 ✅ |
-| `/login` | Phone OTP login | 2 |
-| `/checkout` | Address, UPI (Razorpay) / COD, place order | 2 |
-| `/orders` | Order history + **Reorder** button | 2 |
-| `/orders/[id]` | Order tracking timeline | 2 |
+| `/login` | Phone OTP login | 2 ✅ |
+| `/checkout` | Address, UPI (Razorpay) / COD, place order | 2 ✅ |
+| `/orders` | Order history + **Reorder** button | 2 ✅ |
+| `/orders/[id]` | Order tracking timeline | 2 ✅ |
 | `/student-box` | Weekly kit box: pick 3/5/7 kits, weekly subscription | 3 |
 | `/account` | Profile, addresses, subscription manage/pause | 3 |
 

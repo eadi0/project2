@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Mukta } from "next/font/google";
 import { BottomNav, Header } from "@/components/Header";
+import { AuthProvider } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
 import { LanguageProvider, T } from "@/lib/i18n";
 import "./globals.css";
@@ -26,7 +27,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${mukta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <LanguageProvider>
-          <CartProvider>
+          <AuthProvider>
+            <CartProvider>
             <Header />
             <main className="flex-1 pb-20 md:pb-0">{children}</main>
             <footer className="border-t border-cream-dark bg-masala px-4 py-8 pb-24 text-center text-sm text-cream/80 md:pb-8">
@@ -36,7 +38,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </p>
             </footer>
             <BottomNav />
-          </CartProvider>
+            </CartProvider>
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>
