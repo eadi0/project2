@@ -106,10 +106,12 @@ create table orders (
   payment_status       payment_status not null default 'pending',
   razorpay_payment_id  text,
   subtotal             int not null,
+  discount             int not null default 0,       -- student box saving
   delivery_fee         int not null default 0,
-  total                int not null,
+  total                int not null,                 -- subtotal - discount + delivery_fee
   address              jsonb not null,               -- snapshot at order time
-  subscription_id      uuid,
+  subscription_id      uuid,                         -- set for student box orders
+  deliver_on           date,                         -- student box delivery date
   created_at           timestamptz not null default now()
 );
 
@@ -135,14 +137,18 @@ create table order_events (
 );
 
 -- ─── Student box subscription ────────────────────────────────────────────
+-- A box is N kits a week for 1 or 2 people at a discount, delivered free.
+-- Each week becomes a normal order (generate_box_orders), paid by UPI or cash.
 create table subscription_plans (
   id            uuid primary key default gen_random_uuid(),
+  slug          text unique not null,
   name_en       text not null,
   name_hi       text not null,
-  kits_per_week smallint not null,
-  serves        smallint not null default 1,
-  price         int not null,                       -- per week
-  is_active     boolean not null default true
+  kits_per_week smallint not null check (kits_per_week between 1 and 7),
+  serves        smallint not null default 1 check (serves in (1, 2, 4)),
+  discount_pct  smallint not null default 15 check (discount_pct between 0 and 50),
+  is_active     boolean not null default true,
+  sort_order    int not null default 0
 );
 
 create table subscriptions (
@@ -150,19 +156,25 @@ create table subscriptions (
   user_id          uuid not null references profiles,
   plan_id          uuid not null references subscription_plans,
   status           sub_status not null default 'active',
+  payment_method   payment_method not null,
+  delivery_day     smallint not null check (delivery_day between 1 and 7),  -- ISO weekday, 1 = Monday
   address          jsonb not null,
-  next_dispatch_on date not null,
-  razorpay_sub_id  text unique,
+  next_delivery_on date not null,          -- the next week that has NOT been turned into an order yet
   created_at       timestamptz not null default now()
 );
 
+-- one live box per customer
+create unique index one_live_box_per_user on subscriptions (user_id) where status <> 'cancelled';
+
 create table subscription_items (
-  subscription_id  uuid references subscriptions on delete cascade,
-  product_id       uuid references products,
+  subscription_id  uuid not null references subscriptions on delete cascade,
+  product_id       uuid not null references products,
   primary key (subscription_id, product_id)
 );
 
 alter table orders add foreign key (subscription_id) references subscriptions;
+-- one order per box week
+create unique index one_order_per_box_week on orders (subscription_id, deliver_on) where subscription_id is not null;
 
 create index on orders (user_id, created_at desc);
 create index on orders (status);
@@ -198,6 +210,25 @@ language sql stable set search_path = public as $$
   join product_variants pv on pv.product_id = p.id and pv.serves = agg.serves
 $$;
 
+-- validates and normalises a delivery address
+create function clean_address(a jsonb) returns jsonb
+language plpgsql immutable as $$
+begin
+  if a is null
+     or coalesce(trim(a->>'name'), '') = ''
+     or coalesce(trim(a->>'line1'), '') = ''
+     or coalesce(trim(a->>'city'), '') = ''
+     or coalesce(a->>'pincode', '') !~ '^[1-9][0-9]{5}$'
+     or coalesce(a->>'phone', '') !~ '^[6-9][0-9]{9}$' then
+    raise exception 'INVALID_ADDRESS';
+  end if;
+  return jsonb_build_object(
+    'name', trim(a->>'name'), 'phone', a->>'phone',
+    'line1', trim(a->>'line1'), 'line2', nullif(trim(a->>'line2'), ''),
+    'city', trim(a->>'city'), 'pincode', a->>'pincode',
+    'label', case when a->>'label' in ('Hostel', 'PG', 'Home') then a->>'label' else 'Hostel' end);
+end $$;
+
 -- Creates the order, checks and decrements stock, all in one transaction.
 -- Prices come from the database, never from the client.
 create function place_order(items jsonb, p_address jsonb, p_payment payment_method)
@@ -220,13 +251,7 @@ begin
   ) then
     raise exception 'INVALID_QTY';
   end if;
-  if coalesce(trim(p_address->>'name'), '') = ''
-     or coalesce(trim(p_address->>'line1'), '') = ''
-     or coalesce(trim(p_address->>'city'), '') = ''
-     or coalesce(p_address->>'pincode', '') !~ '^[1-9][0-9]{5}$'
-     or coalesce(p_address->>'phone', '') !~ '^[6-9][0-9]{9}$' then
-    raise exception 'INVALID_ADDRESS';
-  end if;
+  p_address := clean_address(p_address);
 
   select count(*) into v_wanted
     from (select distinct i.slug, i.serves from jsonb_to_recordset(items) as i(slug text, serves int)) d;
@@ -246,12 +271,7 @@ begin
   if p_payment = 'cod' and v_subtotal + v_fee > 100000 then raise exception 'COD_LIMIT'; end if;
 
   insert into orders (user_id, payment_method, subtotal, delivery_fee, total, address)
-    values (auth.uid(), p_payment, v_subtotal, v_fee, v_subtotal + v_fee,
-            jsonb_build_object(
-              'name', trim(p_address->>'name'), 'phone', p_address->>'phone',
-              'line1', trim(p_address->>'line1'), 'line2', nullif(trim(p_address->>'line2'), ''),
-              'city', trim(p_address->>'city'), 'pincode', p_address->>'pincode',
-              'label', coalesce(p_address->>'label', 'Hostel')))
+    values (auth.uid(), p_payment, v_subtotal, v_fee, v_subtotal + v_fee, p_address)
     returning * into o;
 
   insert into order_items (order_id, variant_id, slug, name_en, name_hi, serves, qty, unit_price)
@@ -325,9 +345,9 @@ language sql security definer set search_path = public as $$
     and payment_status = 'pending';
 $$;
 
--- Cancels UPI orders left unpaid for 30 minutes and returns their stock.
--- Schedule with pg_cron (Database → Extensions → pg_cron), e.g.:
---   select cron.schedule('release-stale-orders', '*/10 * * * *', 'select release_stale_orders()');
+-- Cancels unpaid UPI orders and returns their stock:
+--   normal orders after 30 minutes; student box orders on their delivery day.
+-- Schedule with pg_cron (see README).
 create function release_stale_orders() returns int
 language plpgsql security definer set search_path = public as $$
 declare r record; n int := 0;
@@ -336,6 +356,7 @@ begin
     select id from orders
     where payment_method = 'upi' and payment_status in ('pending', 'failed') and status = 'placed'
       and created_at < now() - interval '30 minutes'
+      and (subscription_id is null or deliver_on <= current_date)
     for update skip locked
   loop
     update orders set status = 'cancelled' where id = r.id;
@@ -345,13 +366,220 @@ begin
   return n;
 end $$;
 
+-- ─── Student box logic ───────────────────────────────────────────────────
+
+-- first date on ISO weekday p_day that is at least 2 days away (packing time)
+create function next_delivery_date(p_day int, p_from date default current_date) returns date
+language sql stable as $$
+  select d::date from generate_series(p_from + 2, p_from + 8, interval '1 day') d
+  where extract(isodow from d) = p_day limit 1
+$$;
+
+-- box price: discount applied, rounded down to whole rupees (paise in, paise out)
+create function box_total(p_subtotal int, p_discount_pct int) returns int
+language sql immutable as $$ select (p_subtotal * (100 - p_discount_pct) / 10000) * 100 $$;
+
+-- kits of a box that can be sent this week (active, right size, in stock)
+create function box_lines(p_sub uuid)
+returns table (variant_id uuid, slug text, name_en text, name_hi text, serves smallint, price int)
+language sql stable set search_path = public as $$
+  select pv.id, p.slug, p.name_en, p.name_hi, pv.serves, pv.price
+  from subscriptions s
+  join subscription_plans pl on pl.id = s.plan_id
+  join subscription_items si on si.subscription_id = s.id
+  join products p on p.id = si.product_id and p.is_active
+  join product_variants pv on pv.product_id = p.id and pv.serves = pl.serves and pv.stock >= 1
+  where s.id = p_sub
+$$;
+
+-- turns one week of a box into an order; kits that are out of stock are left out.
+-- returns null if nothing could be sent (internal)
+create function create_box_order(p_sub uuid, p_deliver date) returns orders
+language plpgsql security definer set search_path = public as $$
+declare
+  s subscriptions;
+  v_pct int;
+  v_subtotal int;
+  v_count int;
+  v_total int;
+  o orders;
+begin
+  select * into s from subscriptions where id = p_sub;
+  select discount_pct into v_pct from subscription_plans where id = s.plan_id;
+
+  perform 1 from product_variants pv
+    where pv.id in (
+      select pv2.id from subscription_items si
+      join product_variants pv2 on pv2.product_id = si.product_id
+      where si.subscription_id = p_sub)
+    order by pv.id for update;
+
+  select coalesce(sum(price), 0), count(*) into v_subtotal, v_count from box_lines(p_sub);
+  if v_count = 0 then return null; end if;
+  v_total := box_total(v_subtotal, v_pct);
+
+  insert into orders (user_id, payment_method, subtotal, discount, delivery_fee, total, address, subscription_id, deliver_on)
+    values (s.user_id, s.payment_method, v_subtotal, v_subtotal - v_total, 0, v_total, s.address, s.id, p_deliver)
+    returning * into o;
+
+  insert into order_items (order_id, variant_id, slug, name_en, name_hi, serves, qty, unit_price)
+    select o.id, bl.variant_id, bl.slug, bl.name_en, bl.name_hi, bl.serves, 1, bl.price from box_lines(p_sub) bl;
+
+  update product_variants pv set stock = pv.stock - 1
+    from box_lines(p_sub) bl where pv.id = bl.variant_id;
+
+  return o;
+end $$;
+
+-- checks a kit choice against a plan: exact count, no repeats, all available in the plan's size
+create function check_box_kits(p_plan subscription_plans, p_kits text[]) returns void
+language plpgsql stable set search_path = public as $$
+begin
+  if p_kits is null or cardinality(p_kits) <> p_plan.kits_per_week
+     or (select count(distinct k) from unnest(p_kits) k) <> p_plan.kits_per_week then
+    raise exception 'KIT_COUNT';
+  end if;
+  if (select count(*) from products p
+        join product_variants pv on pv.product_id = p.id and pv.serves = p_plan.serves
+        where p.slug = any(p_kits) and p.is_active) <> p_plan.kits_per_week then
+    raise exception 'ITEM_UNAVAILABLE';
+  end if;
+end $$;
+
+-- Starts a box and creates the first week's order (returned, so it can be paid right away).
+create function create_subscription(p_plan text, p_kits text[], p_day int, p_address jsonb, p_payment payment_method)
+returns orders
+language plpgsql security definer set search_path = public as $$
+declare
+  pl subscription_plans;
+  v_first date;
+  v_sub uuid;
+  o orders;
+begin
+  if auth.uid() is null then raise exception 'NOT_SIGNED_IN'; end if;
+  select * into pl from subscription_plans where slug = p_plan and is_active;
+  if not found then raise exception 'PLAN_UNAVAILABLE'; end if;
+  -- delivery runs Mon, Wed, Fri, Sat (keep in sync with DELIVERY_DAYS in web/src/lib/orders.ts)
+  if p_day is null or p_day not in (1, 3, 5, 6) then raise exception 'INVALID_DAY'; end if;
+  perform check_box_kits(pl, p_kits);
+  p_address := clean_address(p_address);
+  if exists (select 1 from subscriptions where user_id = auth.uid() and status <> 'cancelled') then
+    raise exception 'ALREADY_SUBSCRIBED';
+  end if;
+
+  v_first := next_delivery_date(p_day);
+  insert into subscriptions (user_id, plan_id, payment_method, delivery_day, address, next_delivery_on)
+    values (auth.uid(), pl.id, p_payment, p_day, p_address, v_first + 7)
+    returning id into v_sub;
+  insert into subscription_items (subscription_id, product_id)
+    select v_sub, p.id from products p where p.slug = any(p_kits);
+
+  o := create_box_order(v_sub, v_first);
+  if o.id is null then raise exception 'OUT_OF_STOCK:Student box'; end if;
+  return o;
+end $$;
+
+-- the caller's live box, locked (internal)
+create function my_box() returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions;
+begin
+  select * into s from subscriptions where user_id = auth.uid() and status <> 'cancelled' for update;
+  if not found then raise exception 'NO_SUBSCRIPTION'; end if;
+  return s;
+end $$;
+
+-- change kits: applies from the next box that hasn't been ordered yet
+create function update_box_kits(p_kits text[]) returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions; pl subscription_plans;
+begin
+  s := my_box();
+  select * into pl from subscription_plans where id = s.plan_id;
+  perform check_box_kits(pl, p_kits);
+  delete from subscription_items where subscription_id = s.id;
+  insert into subscription_items (subscription_id, product_id)
+    select s.id, p.id from products p where p.slug = any(p_kits);
+  return s;
+end $$;
+
+create function skip_next_box() returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions;
+begin
+  s := my_box();
+  if s.status <> 'active' then raise exception 'NOT_ACTIVE'; end if;
+  update subscriptions set next_delivery_on = next_delivery_on + 7 where id = s.id returning * into s;
+  return s;
+end $$;
+
+create function pause_box() returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions;
+begin
+  s := my_box();
+  update subscriptions set status = 'paused' where id = s.id returning * into s;
+  return s;
+end $$;
+
+create function resume_box() returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions;
+begin
+  s := my_box();
+  update subscriptions set
+    status = 'active',
+    next_delivery_on = greatest(next_delivery_on, next_delivery_date(delivery_day))
+  where id = s.id returning * into s;
+  return s;
+end $$;
+
+-- stops future boxes; orders already created stay (unpaid ones can be cancelled from the order page)
+create function cancel_box() returns subscriptions
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions;
+begin
+  s := my_box();
+  update subscriptions set status = 'cancelled' where id = s.id returning * into s;
+  return s;
+end $$;
+
+-- Daily job: creates each active box's order 2 days before delivery. Schedule with pg_cron.
+create function generate_box_orders() returns int
+language plpgsql security definer set search_path = public as $$
+declare s subscriptions; o orders; n int := 0;
+begin
+  for s in
+    select * from subscriptions
+    where status = 'active' and next_delivery_on <= current_date + 2
+    for update skip locked
+  loop
+    if s.next_delivery_on < current_date + 1 then
+      -- the job didn't run for a while: don't send a box with no time to pay or pack
+      update subscriptions set next_delivery_on = next_delivery_date(s.delivery_day) where id = s.id;
+      continue;
+    end if;
+    o := create_box_order(s.id, s.next_delivery_on);
+    update subscriptions set next_delivery_on = s.next_delivery_on + 7 where id = s.id;
+    if o.id is not null then n := n + 1; end if;
+  end loop;
+  return n;
+end $$;
+
 -- function permissions: Postgres lets everyone execute new functions by default
 revoke execute on function cart_lines(jsonb), restock_order(uuid), log_order_event(),
   mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders(),
-  place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid)
+  place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid), clean_address(jsonb),
+  box_lines(uuid), create_box_order(uuid, date), check_box_kits(subscription_plans, text[]), my_box(),
+  create_subscription(text, text[], int, jsonb, payment_method), update_box_kits(text[]),
+  skip_next_box(), pause_box(), resume_box(), cancel_box(), generate_box_orders()
   from public, anon, authenticated;
-grant execute on function place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid) to authenticated;
-grant execute on function mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders()
+grant execute on function place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid),
+  create_subscription(text, text[], int, jsonb, payment_method), update_box_kits(text[]),
+  skip_next_box(), pause_box(), resume_box(), cancel_box()
+  to authenticated;
+grant execute on function mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders(),
+  generate_box_orders()
   to service_role;
 
 -- ─── Row level security ──────────────────────────────────────────────────
@@ -394,7 +622,8 @@ create policy "own order items" on order_items for select
 create policy "own order events" on order_events for select
   using (exists (select 1 from orders o where o.id = order_id and (o.user_id = auth.uid() or is_admin())));
 
+-- boxes: customers read their own and change them only through the box functions
 create policy "own subs" on subscriptions for select using (user_id = auth.uid() or is_admin());
-create policy "own subs update" on subscriptions for update using (user_id = auth.uid() or is_admin());
-create policy "own sub items" on subscription_items for all
+create policy "admin subs" on subscriptions for update using (is_admin());
+create policy "own sub items" on subscription_items for select
   using (exists (select 1 from subscriptions s where s.id = subscription_id and (s.user_id = auth.uid() or is_admin())));

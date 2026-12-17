@@ -1,7 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import seed from "@/data/kits.json";
-import type { CookMethod, Kit, Serves } from "./types";
+import seedPlans from "@/data/plans.json";
+import type { CookMethod, Kit, Plan, Serves } from "./types";
 import { getSupabase } from "./supabase";
 
 /**
@@ -59,4 +60,31 @@ export async function getKits(): Promise<Kit[]> {
 export async function getKit(slug: string): Promise<Kit | undefined> {
   const kits = await getKits();
   return kits.find((k) => k.slug === slug);
+}
+
+/** Student box plans, from Supabase when configured, else plans.json. */
+export async function getPlans(): Promise<Plan[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog");
+
+  const supabase = getSupabase();
+  if (!supabase) return seedPlans as Plan[];
+
+  const { data, error } = await supabase
+    .from("subscription_plans")
+    .select("slug,name_en,name_hi,kits_per_week,serves,discount_pct")
+    .eq("is_active", true)
+    .order("sort_order");
+  if (error || !data) {
+    console.error("Supabase plans read failed, using seed data", error);
+    return seedPlans as Plan[];
+  }
+  return data.map((p) => ({
+    slug: p.slug,
+    name: { en: p.name_en, hi: p.name_hi },
+    kitsPerWeek: p.kits_per_week,
+    serves: p.serves as Serves,
+    discountPct: p.discount_pct,
+  }));
 }

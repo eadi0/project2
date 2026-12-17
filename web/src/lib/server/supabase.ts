@@ -38,6 +38,12 @@ export function dbErrorCode(message: string | undefined): { code: string; detail
     "COD_LIMIT",
     "CANNOT_CANCEL",
     "NOT_FOUND",
+    "KIT_COUNT",
+    "PLAN_UNAVAILABLE",
+    "INVALID_DAY",
+    "ALREADY_SUBSCRIBED",
+    "NO_SUBSCRIPTION",
+    "NOT_ACTIVE",
   ];
   const [code, detail] = (message ?? "").split(":", 2);
   return known.includes(code) ? { code, detail } : { code: "UNKNOWN" };

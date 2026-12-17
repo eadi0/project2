@@ -1,5 +1,6 @@
 import type { CartLine } from "../cart";
-import type { Address, Order, PaymentMethod, PaymentRequest, RazorpaySuccess } from "../orders";
+import type { Address, Order, PaymentMethod, PaymentRequest, RazorpaySuccess, Subscription } from "../orders";
+import type { Plan } from "../types";
 
 export type AppUser = { id: string; phone: string };
 
@@ -41,4 +42,22 @@ export interface Backend {
   listOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | null>;
   cancelOrder(id: string): Promise<void>;
+
+  /** the customer's active or paused student box */
+  getSubscription(): Promise<Subscription | null>;
+  /** starts a box and places the first week's order */
+  createSubscription(input: {
+    plan: Plan;
+    kits: string[];
+    deliveryDay: number;
+    address: Address;
+    payment: PaymentMethod;
+  }): Promise<PlaceOrderResult>;
+  updateBoxKits(kits: string[]): Promise<void>;
+  skipNextBox(): Promise<void>;
+  pauseBox(): Promise<void>;
+  resumeBox(): Promise<void>;
+  cancelBox(): Promise<void>;
+  /** demo only: runs the daily job, creating next week's box order */
+  simulateNextWeek?(): Promise<void>;
 }

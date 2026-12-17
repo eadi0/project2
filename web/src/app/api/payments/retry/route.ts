@@ -1,7 +1,8 @@
-import { bearerToken, json, supabaseAdmin, supabaseAsUser } from "@/lib/server/supabase";
-import { createRazorpayOrder, paymentRequest, razorpayConfigured } from "@/lib/server/razorpay";
+import { startRazorpayPayment } from "@/lib/server/payments";
+import { razorpayConfigured } from "@/lib/server/razorpay";
+import { bearerToken, json, supabaseAsUser } from "@/lib/server/supabase";
 
-/** New Razorpay order for an unpaid UPI order (customer closed the payment sheet, payment failed...). */
+/** New Razorpay order for an unpaid UPI order (sheet closed, payment failed, or a new student box week). */
 export async function POST(req: Request) {
   const token = bearerToken(req);
   if (!token) return json({ error: "NOT_SIGNED_IN" }, 401);
@@ -23,16 +24,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const rp = await createRazorpayOrder({
-      amount: order.total,
-      receipt: `MK${order.order_no}`,
-      notes: { order_id: order.id },
-    });
-    const { error } = await supabaseAdmin()
-      .from("payment_attempts")
-      .insert({ razorpay_order_id: rp.id, order_id: order.id });
-    if (error) throw error;
-    return json({ payment: paymentRequest(rp) });
+    return json({ payment: await startRazorpayPayment(order) });
   } catch (e) {
     console.error("Razorpay retry failed for order", order.id, e);
     return json({ error: "PAYMENT_INIT_FAILED" }, 502);

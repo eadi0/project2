@@ -1,5 +1,6 @@
-import { bearerToken, dbErrorCode, json, supabaseAdmin, supabaseAsUser } from "@/lib/server/supabase";
-import { createRazorpayOrder, paymentRequest, razorpayConfigured } from "@/lib/server/razorpay";
+import { startRazorpayPayment } from "@/lib/server/payments";
+import { razorpayConfigured } from "@/lib/server/razorpay";
+import { bearerToken, dbErrorCode, json, supabaseAsUser } from "@/lib/server/supabase";
 
 type Body = {
   items: { slug: string; serves: number; qty: number }[];
@@ -51,16 +52,7 @@ export async function POST(req: Request) {
 
   // UPI: the order exists now; if Razorpay fails the customer can retry from the order page.
   try {
-    const rp = await createRazorpayOrder({
-      amount: order.total,
-      receipt: `MK${order.order_no}`,
-      notes: { order_id: order.id },
-    });
-    const { error: attemptErr } = await supabaseAdmin()
-      .from("payment_attempts")
-      .insert({ razorpay_order_id: rp.id, order_id: order.id });
-    if (attemptErr) throw attemptErr;
-    return json({ orderId: order.id, payment: paymentRequest(rp) });
+    return json({ orderId: order.id, payment: await startRazorpayPayment(order) });
   } catch (e) {
     console.error("Razorpay init failed for order", order.id, e);
     return json({ orderId: order.id, error: "PAYMENT_INIT_FAILED" }, 502);

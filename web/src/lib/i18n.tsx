@@ -42,10 +42,10 @@ const DICT = {
 
   "box.title": { en: "Student Weekly Box", hi: "स्टूडेंट वीकली बॉक्स" },
   "box.body": {
-    en: "5 different kits every week, delivered to your hostel or PG. Skip or pause anytime.",
-    hi: "हर हफ़्ते 5 अलग किट्स, आपके हॉस्टल या पीजी पर। जब चाहें स्किप या रोकें।",
+    en: "3 or 5 kits every week, delivered free to your hostel or PG. Skip or pause anytime.",
+    hi: "हर हफ़्ते 3 या 5 किट्स, आपके हॉस्टल या पीजी पर मुफ़्त डिलीवरी। जब चाहें स्किप या रोकें।",
   },
-  "box.price": { en: "from ₹179/week", hi: "₹179/हफ़्ता से" },
+  "box.price": { en: "Save up to 15% every week", hi: "हर हफ़्ते 15% तक बचत" },
   "box.cta": { en: "Build my box", hi: "मेरा बॉक्स बनाएँ" },
   "soon": { en: "Coming soon", hi: "जल्द आ रहा है" },
 
@@ -184,6 +184,76 @@ const DICT = {
   "err.NETWORK": { en: "No connection. Check your internet.", hi: "कनेक्शन नहीं। इंटरनेट जाँचें।" },
   "err.UNKNOWN": { en: "Something went wrong. Please try again.", hi: "कुछ गड़बड़ हुई। फिर कोशिश करें।" },
 
+  "bx.how1": { en: "Pick 3 or 5 kits. Change them any week.", hi: "3 या 5 किट्स चुनें। हर हफ़्ते बदल सकते हैं।" },
+  "bx.how2": { en: "Delivered free on your chosen day.", hi: "आपके चुने दिन पर मुफ़्त डिलीवरी।" },
+  "bx.how3": { en: "Skip a week or pause anytime. No lock-in.", hi: "कभी भी हफ़्ता स्किप करें या रोकें। कोई बंधन नहीं।" },
+  "bx.step1": { en: "1. Pick your box", hi: "1. अपना बॉक्स चुनें" },
+  "bx.step2": { en: "2. Choose your kits", hi: "2. अपनी किट्स चुनें" },
+  "bx.step3": { en: "3. Delivery day", hi: "3. डिलीवरी का दिन" },
+  "bx.step4": { en: "4. Address & payment", hi: "4. पता और पेमेंट" },
+  "bx.kitsweek": { en: "kits a week", hi: "किट्स हर हफ़्ते" },
+  "bx.save": { en: "off", hi: "छूट" },
+  "bx.selected": { en: "selected", hi: "चुनी गईं" },
+  "bx.first": { en: "First box arrives", hi: "पहला बॉक्स आएगा" },
+  "bx.weekly": { en: "Every week", hi: "हर हफ़्ते" },
+  "bx.kitsprice": { en: "Kits price", hi: "किट्स की कीमत" },
+  "bx.discount": { en: "Box discount", hi: "बॉक्स छूट" },
+  "bx.start": { en: "Start my box", hi: "मेरा बॉक्स शुरू करें" },
+  "bx.pickmore": { en: "Pick your kits first", hi: "पहले किट्स चुनें" },
+  "bx.cod.sub": { en: "Pay cash each week when the box arrives", hi: "हर हफ़्ते बॉक्स आने पर कैश दें" },
+  "bx.upi.note": {
+    en: "You pay for the first box now. After that, each week's order is created 2 days before delivery and you pay it by UPI from your box page.",
+    hi: "पहले बॉक्स का पेमेंट अभी होगा। उसके बाद हर हफ़्ते का ऑर्डर डिलीवरी से 2 दिन पहले बनेगा, जिसका पेमेंट आप बॉक्स पेज से UPI से करेंगे।",
+  },
+  "bx.login": { en: "Log in to start your box", hi: "बॉक्स शुरू करने के लिए लॉगिन करें" },
+  "bx.have": { en: "You already have a student box.", hi: "आपका स्टूडेंट बॉक्स पहले से चालू है।" },
+  "bx.manage": { en: "Manage my box", hi: "मेरा बॉक्स मैनेज करें" },
+
+  "bxm.title": { en: "My student box", hi: "मेरा स्टूडेंट बॉक्स" },
+  "bxm.next": { en: "Next box", hi: "अगला बॉक्स" },
+  "bxm.every": { en: "Delivered every", hi: "डिलीवरी हर" },
+  "bxm.status.active": { en: "Active", hi: "चालू" },
+  "bxm.status.paused": { en: "Paused", hi: "रुका हुआ" },
+  "bxm.status.cancelled": { en: "Cancelled", hi: "बंद" },
+  "bxm.kits": { en: "Kits in your box", hi: "आपके बॉक्स की किट्स" },
+  "bxm.change": { en: "Change kits", hi: "किट्स बदलें" },
+  "bxm.savekits": { en: "Save kits", hi: "किट्स सेव करें" },
+  "bxm.keep": { en: "Keep current", hi: "रहने दें" },
+  "bxm.applies": { en: "Changes apply from the next box that isn't ordered yet.", hi: "बदलाव अगले बॉक्स से लागू होंगे जो अभी ऑर्डर नहीं हुआ।" },
+  "bxm.skip": { en: "Skip next week", hi: "अगला हफ़्ता स्किप करें" },
+  "bxm.pause": { en: "Pause box", hi: "बॉक्स रोकें" },
+  "bxm.resume": { en: "Resume box", hi: "बॉक्स फिर शुरू करें" },
+  "bxm.cancel": { en: "Cancel box", hi: "बॉक्स बंद करें" },
+  "bxm.cancel.confirm": {
+    en: "Stop your student box? Boxes already ordered will still be delivered.",
+    hi: "स्टूडेंट बॉक्स बंद करें? जो बॉक्स ऑर्डर हो चुके हैं, वो फिर भी आएँगे।",
+  },
+  "bxm.paused.note": { en: "Paused. No boxes until you resume.", hi: "रुका हुआ है। फिर शुरू करने तक कोई बॉक्स नहीं।" },
+  "bxm.history": { en: "Your boxes", hi: "आपके बॉक्स" },
+  "bxm.payby": { en: "Pay by", hi: "पेमेंट की आख़िरी तारीख" },
+  "bxm.due": { en: "This week's box is waiting for payment", hi: "इस हफ़्ते के बॉक्स का पेमेंट बाकी है" },
+  "bxm.demo.next": { en: "Demo: create next week's box", hi: "डेमो: अगले हफ़्ते का बॉक्स बनाएँ" },
+  "bxm.none": { en: "You don't have a student box yet.", hi: "आपका अभी कोई स्टूडेंट बॉक्स नहीं है।" },
+  "bxm.done": { en: "Saved ✓", hi: "सेव हो गया ✓" },
+
+  "ord.box": { en: "Student box", hi: "स्टूडेंट बॉक्स" },
+  "ord.deliveron": { en: "Delivery on", hi: "डिलीवरी" },
+
+  "day.1": { en: "Monday", hi: "सोमवार" },
+  "day.2": { en: "Tuesday", hi: "मंगलवार" },
+  "day.3": { en: "Wednesday", hi: "बुधवार" },
+  "day.4": { en: "Thursday", hi: "गुरुवार" },
+  "day.5": { en: "Friday", hi: "शुक्रवार" },
+  "day.6": { en: "Saturday", hi: "शनिवार" },
+  "day.7": { en: "Sunday", hi: "रविवार" },
+
+  "err.KIT_COUNT": { en: "Pick exactly the number of kits in your box.", hi: "बॉक्स में जितनी किट्स हैं, उतनी ही चुनें।" },
+  "err.PLAN_UNAVAILABLE": { en: "This box isn't available any more.", hi: "यह बॉक्स अब उपलब्ध नहीं है।" },
+  "err.INVALID_DAY": { en: "Please choose a delivery day.", hi: "डिलीवरी का दिन चुनें।" },
+  "err.ALREADY_SUBSCRIBED": { en: "You already have a student box.", hi: "आपका स्टूडेंट बॉक्स पहले से चालू है।" },
+  "err.NO_SUBSCRIPTION": { en: "You don't have a student box.", hi: "आपका कोई स्टूडेंट बॉक्स नहीं है।" },
+  "err.NOT_ACTIVE": { en: "Resume your box first.", hi: "पहले बॉक्स फिर शुरू करें।" },
+
   "footer.made": { en: "Made for hostels, PGs and first kitchens.", hi: "हॉस्टल, पीजी और पहली रसोई के लिए।" },
 } satisfies Record<string, Bi>;
 
@@ -259,6 +329,22 @@ export function useFormatDate() {
         hour: "numeric",
         minute: "2-digit",
       }),
+    [lang],
+  );
+}
+
+/** "Wed, 23 Dec" from "2026-12-23" (a calendar date, no time zone shifts). */
+export function useFormatDay() {
+  const { lang } = useLang();
+  return useCallback(
+    (isoDate: string) => {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString(lang === "hi" ? "hi-IN" : "en-IN", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+      });
+    },
     [lang],
   );
 }

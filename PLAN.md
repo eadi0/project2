@@ -48,8 +48,9 @@ project2/
 | `/checkout` | Address, UPI (Razorpay) / COD, place order | 2 ✅ |
 | `/orders` | Order history + **Reorder** button | 2 ✅ |
 | `/orders/[id]` | Order tracking timeline | 2 ✅ |
-| `/student-box` | Weekly kit box: pick 3/5/7 kits, weekly subscription | 3 |
-| `/account` | Profile, addresses, subscription manage/pause | 3 |
+| `/student-box` | Weekly kit box: pick a plan (3 or 5 kits), kits, delivery day, start | 3 ✅ |
+| `/student-box/manage` | My box: change kits, skip a week, pause/resume, cancel, pay this week | 3 ✅ |
+| `/account` | Profile, saved addresses | later |
 
 ### Admin (`/admin`, role = admin only)
 | Route | Page | Step |

@@ -1,6 +1,17 @@
 import { DELIVERY_FEE, FREE_DELIVERY_ABOVE } from "../cart";
-import { COD_LIMIT, validateAddress, type Address, type Order, type OrderStatus } from "../orders";
-import type { Kit } from "../types";
+import {
+  addDays,
+  boxTotal,
+  COD_LIMIT,
+  DELIVERY_DAYS,
+  nextDeliveryDate,
+  validateAddress,
+  type Address,
+  type Order,
+  type OrderStatus,
+  type Subscription,
+} from "../orders";
+import type { Kit, Plan } from "../types";
 import { BackendError, type AppUser, type Backend } from "./types";
 
 /**
@@ -12,7 +23,13 @@ export const DEMO_OTP = "123456";
 const KEY = "mk-demo-v1";
 
 type DemoOrder = Order & { userId: string };
-type Store = { user: AppUser | null; addresses: (Address & { userId: string })[]; orders: DemoOrder[] };
+type DemoSub = Omit<Subscription, "orders"> & { userId: string; plan: Plan };
+type Store = {
+  user: AppUser | null;
+  addresses: (Address & { userId: string })[];
+  orders: DemoOrder[];
+  subs?: DemoSub[];
+};
 
 function load(): Store {
   try {
@@ -43,6 +60,53 @@ function updateOrder(id: string, fn: (o: Order) => void) {
   const o = s.orders.find((x) => x.id === id && x.userId === s.user?.id);
   if (!o) throw new BackendError("NOT_FOUND");
   fn(o);
+  save(s);
+}
+
+async function loadKits() {
+  return (await import("@/data/kits.json")).default as Kit[];
+}
+
+/** mirrors create_box_order(): one week of a box as an order, discount applied, free delivery */
+function makeBoxOrder(s: Store, sub: DemoSub, kits: Kit[], deliverOn: string): DemoOrder {
+  const items = sub.kitSlugs.flatMap((slug) => {
+    const kit = kits.find((k) => k.slug === slug);
+    const v = kit?.variants.find((x) => x.serves === sub.plan.serves);
+    return kit && v ? [{ slug, name: kit.name, serves: v.serves, qty: 1, unitPrice: v.price }] : [];
+  });
+  const subtotal = items.reduce((n, i) => n + i.unitPrice, 0);
+  const total = boxTotal(subtotal, sub.plan.discountPct);
+  const order: DemoOrder = {
+    userId: sub.userId,
+    id: crypto.randomUUID(),
+    orderNo: 10001 + s.orders.length,
+    status: "placed",
+    paymentMethod: sub.paymentMethod,
+    paymentStatus: "pending",
+    subtotal,
+    discount: subtotal - total,
+    deliveryFee: 0,
+    total,
+    address: sub.address,
+    createdAt: now(),
+    subscriptionId: sub.id,
+    deliverOn,
+    items,
+    events: [{ status: "placed", note: null, createdAt: now() }],
+  };
+  s.orders.unshift(order);
+  return order;
+}
+
+function liveSub(s: Store): DemoSub {
+  const sub = s.subs?.find((x) => x.userId === s.user?.id && x.status !== "cancelled");
+  if (!sub) throw new BackendError("NO_SUBSCRIPTION");
+  return sub;
+}
+
+function changeSub(fn: (sub: DemoSub) => void) {
+  const s = load();
+  fn(liveSub(s));
   save(s);
 }
 
@@ -101,7 +165,7 @@ export const demoBackend: Backend = {
     if (items.length === 0) throw new BackendError("EMPTY_CART");
     if (validateAddress(address).length) throw new BackendError("INVALID_ADDRESS");
 
-    const kits = (await import("@/data/kits.json")).default as Kit[];
+    const kits = await loadKits();
     const lines = items.map((l) => {
       const kit = kits.find((k) => k.slug === l.slug);
       const v = kit?.variants.find((x) => x.serves === l.serves);
@@ -121,10 +185,13 @@ export const demoBackend: Backend = {
       paymentMethod: payment,
       paymentStatus: "pending",
       subtotal,
+      discount: 0,
       deliveryFee,
       total: subtotal + deliveryFee,
       address: addr,
       createdAt: now(),
+      subscriptionId: null,
+      deliverOn: null,
       items: lines,
       events: [{ status: "placed", note: null, createdAt: now() }],
     };
@@ -169,5 +236,81 @@ export const demoBackend: Backend = {
       }
       setStatus(o, "cancelled");
     });
+  },
+
+  async getSubscription() {
+    const s = load();
+    const sub = s.subs?.find((x) => x.userId === s.user?.id && x.status !== "cancelled");
+    if (!sub) return null;
+    const { userId: _u, plan: _p, ...rest } = sub;
+    return {
+      ...rest,
+      orders: s.orders
+        .filter((o) => o.subscriptionId === sub.id)
+        .map(({ id, orderNo, status, paymentStatus, total, deliverOn }) => ({ id, orderNo, status, paymentStatus, total, deliverOn })),
+    };
+  },
+  async createSubscription({ plan, kits, deliveryDay, address, payment }) {
+    await wait(500);
+    const s = load();
+    const user = requireUser(s);
+    if (new Set(kits).size !== plan.kitsPerWeek || kits.length !== plan.kitsPerWeek) throw new BackendError("KIT_COUNT");
+    if (!(DELIVERY_DAYS as readonly number[]).includes(deliveryDay)) throw new BackendError("INVALID_DAY");
+    if (validateAddress(address).length) throw new BackendError("INVALID_ADDRESS");
+    if (s.subs?.some((x) => x.userId === user.id && x.status !== "cancelled")) throw new BackendError("ALREADY_SUBSCRIBED");
+
+    const first = nextDeliveryDate(deliveryDay);
+    const { id: _id, ...addr } = address;
+    const sub: DemoSub = {
+      id: crypto.randomUUID(),
+      userId: user.id,
+      plan,
+      planSlug: plan.slug,
+      status: "active",
+      paymentMethod: payment,
+      deliveryDay,
+      nextDeliveryOn: addDays(first, 7),
+      address: addr,
+      kitSlugs: kits,
+    };
+    s.subs = [...(s.subs ?? []), sub];
+    const order = makeBoxOrder(s, sub, await loadKits(), first);
+    save(s);
+    return { orderId: order.id, payment: payment === "upi" ? { kind: "demo", amount: order.total } : undefined };
+  },
+  async updateBoxKits(kits) {
+    changeSub((sub) => {
+      if (new Set(kits).size !== sub.plan.kitsPerWeek || kits.length !== sub.plan.kitsPerWeek) {
+        throw new BackendError("KIT_COUNT");
+      }
+      sub.kitSlugs = kits;
+    });
+  },
+  async skipNextBox() {
+    changeSub((sub) => {
+      if (sub.status !== "active") throw new BackendError("NOT_ACTIVE");
+      sub.nextDeliveryOn = addDays(sub.nextDeliveryOn, 7);
+    });
+  },
+  async pauseBox() {
+    changeSub((sub) => (sub.status = "paused"));
+  },
+  async resumeBox() {
+    changeSub((sub) => {
+      sub.status = "active";
+      const soonest = nextDeliveryDate(sub.deliveryDay);
+      if (sub.nextDeliveryOn < soonest) sub.nextDeliveryOn = soonest;
+    });
+  },
+  async cancelBox() {
+    changeSub((sub) => (sub.status = "cancelled"));
+  },
+  async simulateNextWeek() {
+    const s = load();
+    const sub = liveSub(s);
+    if (sub.status !== "active") throw new BackendError("NOT_ACTIVE");
+    makeBoxOrder(s, sub, await loadKits(), sub.nextDeliveryOn);
+    sub.nextDeliveryOn = addDays(sub.nextDeliveryOn, 7);
+    save(s);
   },
 };

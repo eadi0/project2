@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import type { Address, Order, OrderStatus } from "../orders";
+import type { Address, BoxStatus, Order, OrderStatus, Subscription } from "../orders";
 import type { Serves } from "../types";
 import { BackendError, type AppUser, type Backend } from "./types";
 
@@ -38,7 +38,7 @@ async function api<T>(path: string, body: unknown): Promise<T> {
 }
 
 const ORDER_COLUMNS =
-  "id,order_no,status,payment_method,payment_status,subtotal,delivery_fee,total,address,created_at," +
+  "id,order_no,status,payment_method,payment_status,subtotal,discount,delivery_fee,total,address,created_at,subscription_id,deliver_on," +
   "order_items(slug,name_en,name_hi,serves,qty,unit_price),order_events(status,note,created_at)";
 
 type OrderRow = {
@@ -48,10 +48,13 @@ type OrderRow = {
   payment_method: Order["paymentMethod"];
   payment_status: Order["paymentStatus"];
   subtotal: number;
+  discount: number;
   delivery_fee: number;
   total: number;
   address: Address;
   created_at: string;
+  subscription_id: string | null;
+  deliver_on: string | null;
   order_items: { slug: string; name_en: string; name_hi: string; serves: Serves; qty: number; unit_price: number }[];
   order_events: { status: OrderStatus; note: string | null; created_at: string }[];
 };
@@ -64,10 +67,13 @@ function toOrder(r: OrderRow): Order {
     paymentMethod: r.payment_method,
     paymentStatus: r.payment_status,
     subtotal: r.subtotal,
+    discount: r.discount,
     deliveryFee: r.delivery_fee,
     total: r.total,
     address: r.address,
     createdAt: r.created_at,
+    subscriptionId: r.subscription_id,
+    deliverOn: r.deliver_on,
     items: r.order_items.map((i) => ({
       slug: i.slug,
       name: { en: i.name_en, hi: i.name_hi },
@@ -80,6 +86,26 @@ function toOrder(r: OrderRow): Order {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
   };
 }
+
+/** Runs a box function as the signed-in user; maps its error code. */
+async function boxRpc(fn: string, args?: Record<string, unknown>) {
+  const { error } = await sb().rpc(fn, args);
+  if (error) {
+    const code = error.message.split(":")[0];
+    throw new BackendError(/^[A-Z_]+$/.test(code) ? code : "UNKNOWN");
+  }
+}
+
+type SubRow = {
+  id: string;
+  status: BoxStatus;
+  payment_method: Subscription["paymentMethod"];
+  delivery_day: number;
+  next_delivery_on: string;
+  address: Address;
+  subscription_plans: { slug: string };
+  subscription_items: { products: { slug: string } }[];
+};
 
 export const liveBackend: Backend = {
   mode: "live",
@@ -176,4 +202,54 @@ export const liveBackend: Backend = {
     const { error } = await sb().rpc("cancel_my_order", { p_order: id });
     if (error) throw new BackendError(error.message.startsWith("CANNOT_CANCEL") ? "CANNOT_CANCEL" : "UNKNOWN");
   },
+
+  async getSubscription() {
+    const user = await this.getUser();
+    if (!user) return null;
+    const { data, error } = await sb()
+      .from("subscriptions")
+      .select(
+        "id,status,payment_method,delivery_day,next_delivery_on,address,subscription_plans(slug),subscription_items(products(slug))",
+      )
+      .eq("user_id", user.id)
+      .neq("status", "cancelled")
+      .maybeSingle();
+    if (error) throw new BackendError("NETWORK");
+    if (!data) return null;
+    const row = data as unknown as SubRow;
+    const { data: orders, error: ordersErr } = await sb()
+      .from("orders")
+      .select("id,order_no,status,payment_status,total,deliver_on")
+      .eq("subscription_id", row.id)
+      .order("deliver_on", { ascending: false })
+      .limit(12);
+    if (ordersErr) throw new BackendError("NETWORK");
+    return {
+      id: row.id,
+      planSlug: row.subscription_plans.slug,
+      status: row.status,
+      paymentMethod: row.payment_method,
+      deliveryDay: row.delivery_day,
+      nextDeliveryOn: row.next_delivery_on,
+      address: row.address,
+      kitSlugs: row.subscription_items.map((i) => i.products.slug),
+      orders: orders.map((o) => ({
+        id: o.id,
+        orderNo: o.order_no,
+        status: o.status,
+        paymentStatus: o.payment_status,
+        total: o.total,
+        deliverOn: o.deliver_on,
+      })),
+    };
+  },
+  createSubscription({ plan, kits, deliveryDay, address, payment }) {
+    const { id: _id, ...addr } = address;
+    return api("/api/subscriptions", { plan: plan.slug, kits, deliveryDay, address: addr, payment });
+  },
+  updateBoxKits: (kits) => boxRpc("update_box_kits", { p_kits: kits }),
+  skipNextBox: () => boxRpc("skip_next_box"),
+  pauseBox: () => boxRpc("pause_box"),
+  resumeBox: () => boxRpc("resume_box"),
+  cancelBox: () => boxRpc("cancel_box"),
 };

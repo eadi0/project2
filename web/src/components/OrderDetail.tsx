@@ -6,8 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import { backend, BackendError } from "@/lib/backend";
 import { rupees } from "@/lib/format";
-import { errorKey, L, ServesLabel, T, useFormatDate, useT, type DictKey } from "@/lib/i18n";
-import { canCancel, canPayNow, TRACK_STEPS, type Order } from "@/lib/orders";
+import { errorKey, L, ServesLabel, T, useFormatDate, useFormatDay, useT, type DictKey } from "@/lib/i18n";
+import { boxPayBy, canCancel, canPayNow, TRACK_STEPS, type Order } from "@/lib/orders";
 import { usePayment } from "@/lib/usePayment";
 import { PaymentBadge, StatusBadge, useReorder } from "./OrderBits";
 
@@ -70,6 +70,7 @@ function Detail({ id }: { id: string }) {
   const { user } = useAuth();
   const t = useT();
   const formatDate = useFormatDate();
+  const formatDay = useFormatDay();
   const reorder = useReorder();
   const { pay, sheet } = usePayment();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
@@ -147,10 +148,26 @@ function Detail({ id }: { id: string }) {
         <StatusBadge status={order.status} />
       </div>
 
+      {order.subscriptionId && order.deliverOn && (
+        <Link href="/student-box/manage" className="flex items-center justify-between rounded-2xl bg-haldi-soft px-4 py-3 text-sm">
+          <span>
+            📦 <span className="font-bold"><T k="ord.box" /></span> · <T k="ord.deliveron" /> {formatDay(order.deliverOn)}
+          </span>
+          <span className="font-bold text-mirchi">→</span>
+        </Link>
+      )}
+
       {canPayNow(order) && (
         <div className="rounded-2xl border-2 border-mirchi bg-white p-4">
           <p className="text-sm font-semibold text-mirchi">
-            ⚠ <T k="pay.pending" />
+            ⚠{" "}
+            {order.subscriptionId ? (
+              <>
+                <T k="bxm.due" /> · <T k="bxm.payby" /> {formatDay(boxPayBy(order)!)}
+              </>
+            ) : (
+              <T k="pay.pending" />
+            )}
           </p>
           <button
             type="button"
@@ -204,6 +221,12 @@ function Detail({ id }: { id: string }) {
             <dt><T k="cart.subtotal" /></dt>
             <dd>{rupees(order.subtotal)}</dd>
           </div>
+          {order.discount > 0 && (
+            <div className="flex justify-between text-leaf">
+              <dt><T k="bx.discount" /></dt>
+              <dd>−{rupees(order.discount)}</dd>
+            </div>
+          )}
           <div className="flex justify-between">
             <dt><T k="cart.delivery" /></dt>
             <dd>{order.deliveryFee === 0 ? <T k="cart.free" /> : rupees(order.deliveryFee)}</dd>

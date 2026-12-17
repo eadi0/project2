@@ -36,3 +36,11 @@ export type Kit = {
   recipe: Record<CookMethod, Bi[]>;
   variants: Variant[];
 };
+
+export type Plan = {
+  slug: string;
+  name: Bi;
+  kitsPerWeek: number;
+  serves: Serves;
+  discountPct: number;
+};
