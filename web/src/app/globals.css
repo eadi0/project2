@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-haldi: #f2a900;
+  --color-haldi-soft: #fde9b3;
+  --color-mirchi: #b8321f;
+  --color-mirchi-dark: #8f2516;
+  --color-masala: #4a2617;
+  --color-masala-soft: #7a5a4a;
+  --color-cream: #fff7e8;
+  --color-cream-dark: #f7e8cc;
+  --color-leaf: #2f7d32;
+
+  --font-sans: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-masala);
+}
+
+/* subtle spice-dot texture used on hero sections */
+.spice-dots {
+  background-image: radial-gradient(rgb(184 50 31 / 0.08) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
+}

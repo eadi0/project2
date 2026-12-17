@@ -1,0 +1,132 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useCart } from "@/lib/cart";
+import { T, useLang, type DictKey } from "@/lib/i18n";
+
+const NAV: { href: string; k: DictKey; icon: string }[] = [
+  { href: "/", k: "nav.home", icon: "🏠" },
+  { href: "/kits", k: "nav.kits", icon: "🧂" },
+  { href: "/student-box", k: "nav.box", icon: "📦" },
+  { href: "/orders", k: "nav.orders", icon: "🧾" },
+];
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+export function LangToggle() {
+  const { lang, setLang } = useLang();
+  return (
+    <div role="group" aria-label="Language" className="flex rounded-full border border-masala/20 bg-white p-0.5 text-sm">
+      {(["en", "hi"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          onClick={() => setLang(l)}
+          aria-pressed={lang === l}
+          className={`rounded-full px-3 py-1 font-semibold transition ${
+            lang === l ? "bg-masala text-cream" : "text-masala hover:bg-cream-dark"
+          }`}
+        >
+          {l === "en" ? "EN" : "हिं"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CartButton() {
+  const { count } = useCart();
+  return (
+    <Link
+      href="/cart"
+      aria-label="Cart"
+      className="relative flex h-10 w-10 items-center justify-center rounded-full bg-haldi text-lg text-masala shadow-sm"
+    >
+      🛒
+      {count > 0 && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-mirchi px-1 text-[11px] font-bold text-white">
+          {count}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+export function Header() {
+  const pathname = usePathname();
+  return (
+    <header className="sticky top-0 z-30 border-b border-cream-dark bg-cream/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+        <Link href="/" className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mirchi text-lg font-black text-haldi">
+            M
+          </span>
+          <span className="leading-tight">
+            <span className="block text-lg font-extrabold">MasalaKit</span>
+            <span className="block text-[11px] font-medium text-mirchi">
+              <T k="brand.tagline" />
+            </span>
+          </span>
+        </Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {NAV.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                isActive(pathname, n.href) ? "bg-masala text-cream" : "hover:bg-cream-dark"
+              }`}
+            >
+              <T k={n.k} />
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          <LangToggle />
+          <span className="hidden md:block">
+            <CartButton />
+          </span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Thumb-reachable tab bar on phones. */
+export function BottomNav() {
+  const pathname = usePathname();
+  const { count } = useCart();
+  const items = [...NAV.slice(0, 3), { href: "/cart", k: "nav.cart" as const, icon: "🛒" }, NAV[3]];
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-cream-dark bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      <ul className="grid grid-cols-5">
+        {items.map((n) => {
+          const active = isActive(pathname, n.href);
+          return (
+            <li key={n.href}>
+              <Link
+                href={n.href}
+                className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
+                  active ? "text-mirchi" : "text-masala-soft"
+                }`}
+              >
+                <span className="text-xl" aria-hidden="true">
+                  {n.icon}
+                </span>
+                <T k={n.k} />
+                {n.href === "/cart" && count > 0 && (
+                  <span className="absolute right-3 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-mirchi px-1 text-[10px] text-white">
+                    {count}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
