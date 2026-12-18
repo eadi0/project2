@@ -162,6 +162,16 @@ The full to-do list for opening the shop is in [`LAUNCH.md`](LAUNCH.md).
   Storage bucket `kit-photos`, which Next.js then optimises). Kits without a photo keep
   the drawn packet.
 
+## Checks (CI)
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on pushes to `main`:
+
+- **Website:** type check, lint and a production build (demo mode, no keys needed).
+- **Mobile app:** type check and lint.
+- **Database:** loads `schema.sql` and `seed.sql` into a fresh Postgres 16 and runs the SQL
+  tests in `supabase/tests/`: admin rules, student box, photo links, account deletion.
+  Run them locally against any Postgres with `PGHOST=… PGUSER=… supabase/tests/run.sh`.
+
 ## Status
 
 - [x] Step 1: catalog, product page with recipe guide + QR, cooking mode, cart, EN/HI toggle, DB schema
