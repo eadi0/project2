@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CookTime, SpiceLevel, VegMark } from "@/components/KitMeta";
 import { KitPurchase } from "@/components/KitPurchase";
-import { Packet } from "@/components/Packet";
+import { KitVisual } from "@/components/Packet";
 import { RecipeQR } from "@/components/RecipeQR";
 import { RecipeSteps } from "@/components/RecipeSteps";
+import { JsonLd } from "@/components/JsonLd";
 import { getKit, getKits } from "@/lib/catalog";
+import { breadcrumbLd, productLd } from "@/lib/seo";
 import { L, T } from "@/lib/i18n";
 
 export async function generateStaticParams() {
@@ -18,7 +20,13 @@ export async function generateMetadata(props: PageProps<"/kits/[slug]">): Promis
   const { slug } = await props.params;
   const kit = await getKit(slug);
   if (!kit) return {};
-  return { title: `${kit.name.en} masala kit`, description: kit.description.en };
+  const title = `${kit.name.en} masala kit`;
+  return {
+    title,
+    description: `${kit.tagline.en}. ${kit.description.en}`,
+    alternates: { canonical: `/kits/${kit.slug}` },
+    openGraph: { title, description: kit.tagline.en, url: `/kits/${kit.slug}`, ...(kit.imageUrl ? { images: [kit.imageUrl] } : {}) },
+  };
 }
 
 export default async function KitPage(props: PageProps<"/kits/[slug]">) {
@@ -28,6 +36,8 @@ export default async function KitPage(props: PageProps<"/kits/[slug]">) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
+      <JsonLd data={productLd(kit)} />
+      <JsonLd data={breadcrumbLd([{ name: "Kits", path: "/kits" }, { name: kit.name.en, path: `/kits/${kit.slug}` }])} />
       <nav className="text-sm text-masala-soft">
         <Link href="/kits" className="hover:underline">
           ← <T k="nav.kits" />
@@ -36,7 +46,7 @@ export default async function KitPage(props: PageProps<"/kits/[slug]">) {
 
       <div className="mt-4 grid gap-8 md:grid-cols-2">
         <div className="spice-dots flex items-center justify-center rounded-3xl bg-haldi-soft/60 py-10">
-          <Packet kit={kit} size="lg" />
+          <KitVisual kit={kit} size="lg" priority />
         </div>
 
         <div>

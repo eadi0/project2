@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Kit } from "@/lib/types";
 
 /**
@@ -43,5 +44,34 @@ export function Packet({ kit, size = "md" }: { kit: Pick<Kit, "name" | "color" |
         </span>
       </div>
     </div>
+  );
+}
+
+const SUPABASE_PUBLIC = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "-"}/storage/v1/object/public/`;
+
+/** The kit's photo when it has one, else the drawn packet. */
+export function KitVisual({
+  kit,
+  size = "md",
+  priority = false,
+}: {
+  kit: Pick<Kit, "name" | "color" | "isVeg" | "imageUrl">;
+  size?: "md" | "lg";
+  priority?: boolean;
+}) {
+  if (!kit.imageUrl) return <Packet kit={kit} size={size} />;
+  const big = size === "lg";
+  return (
+    <Image
+      src={kit.imageUrl}
+      alt={`${kit.name.en} masala kit`}
+      width={big ? 480 : 240}
+      height={big ? 480 : 240}
+      sizes={big ? "(min-width: 768px) 480px, 90vw" : "(min-width: 768px) 240px, 45vw"}
+      priority={priority}
+      // photos from our Supabase bucket go through the image optimiser; any other host is shown as is
+      unoptimized={!kit.imageUrl.startsWith(SUPABASE_PUBLIC)}
+      className={`mx-auto aspect-square rounded-2xl object-cover shadow-lg ${big ? "w-full max-w-sm" : "h-40 w-40"}`}
+    />
   );
 }

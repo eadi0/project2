@@ -52,42 +52,44 @@ export function RecipeSteps({ recipe, checkable = false }: { recipe: Kit["recipe
         </p>
       )}
 
-      <ol id="recipe-panel" role="tabpanel" aria-labelledby={`tab-${method}`} className="mt-4 space-y-3">
-        {steps.map((s, i) => {
-          const key = `${method}-${i}`;
-          const isDone = done.has(key);
-          const body = (
-            <>
-              <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${
-                  isDone ? "bg-leaf text-white" : "bg-haldi text-masala"
-                }`}
-              >
-                {isDone ? "✓" : i + 1}
-              </span>
-              <span className={`pt-1 ${checkable ? "text-lg" : ""} ${isDone ? "text-masala-soft line-through" : ""}`}>
-                {s[lang]}
-              </span>
-            </>
-          );
-          return (
-            <li key={key}>
-              {checkable ? (
-                <button
-                  type="button"
-                  onClick={() => toggle(key)}
-                  aria-pressed={isDone}
-                  className="flex w-full gap-3 rounded-xl bg-white p-3 text-left shadow-sm"
+      <div id="recipe-panel" role="tabpanel" aria-labelledby={`tab-${method}`}>
+        <ol className="mt-4 space-y-3">
+          {steps.map((s, i) => {
+            const key = `${method}-${i}`;
+            const isDone = done.has(key);
+            const body = (
+              <>
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${
+                    isDone ? "bg-leaf text-white" : "bg-haldi text-masala"
+                  }`}
                 >
-                  {body}
-                </button>
-              ) : (
-                <div className="flex gap-3">{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                  {isDone ? "✓" : i + 1}
+                </span>
+                <span className={`pt-1 ${checkable ? "text-lg" : ""} ${isDone ? "text-masala-soft line-through" : ""}`}>
+                  {s[lang]}
+                </span>
+              </>
+            );
+            return (
+              <li key={key}>
+                {checkable ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(key)}
+                    aria-pressed={isDone}
+                    className="flex w-full gap-3 rounded-xl bg-white p-3 text-left shadow-sm"
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div className="flex gap-3">{body}</div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }

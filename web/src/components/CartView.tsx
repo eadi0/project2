@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { DELIVERY_FEE, FREE_DELIVERY_ABOVE, useCart } from "@/lib/cart";
+import { track } from "@/lib/analytics";
+import { FREE_DELIVERY_ABOVE, priceCart, useCart } from "@/lib/cart";
 import { rupees } from "@/lib/format";
 import { L, ServesLabel, T } from "@/lib/i18n";
 import type { Kit } from "@/lib/types";
@@ -10,13 +11,7 @@ import { Packet } from "./Packet";
 export function CartView({ kits }: { kits: Kit[] }) {
   const { lines, ready, setQty, remove } = useCart();
 
-  const rows = lines
-    .map((l) => {
-      const kit = kits.find((k) => k.slug === l.slug);
-      const variant = kit?.variants.find((v) => v.serves === l.serves);
-      return kit && variant ? { ...l, kit, price: variant.price } : null;
-    })
-    .filter((r) => r !== null);
+  const { rows, subtotal, delivery, total } = priceCart(lines, kits);
 
   if (!ready) return <div className="mt-6 h-40 animate-pulse rounded-2xl bg-cream-dark" />;
 
@@ -36,8 +31,6 @@ export function CartView({ kits }: { kits: Kit[] }) {
     );
   }
 
-  const subtotal = rows.reduce((s, r) => s + r.price * r.qty, 0);
-  const delivery = subtotal >= FREE_DELIVERY_ABOVE ? 0 : DELIVERY_FEE;
   const left = FREE_DELIVERY_ABOVE - subtotal;
 
   return (
@@ -121,6 +114,7 @@ export function CartView({ kits }: { kits: Kit[] }) {
         </dl>
         <Link
           href="/checkout"
+          onClick={() => track("Checkout", { kits: rows.length }, total)}
           className="mt-4 block rounded-full bg-mirchi py-3 text-center font-bold text-white hover:bg-mirchi-dark"
         >
           <T k="cart.checkout" /> →

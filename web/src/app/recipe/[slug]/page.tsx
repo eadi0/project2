@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CookTime } from "@/components/KitMeta";
 import { RecipeSteps } from "@/components/RecipeSteps";
+import { JsonLd } from "@/components/JsonLd";
 import { getKit, getKits } from "@/lib/catalog";
+import { recipeLd } from "@/lib/seo";
 import { L, T } from "@/lib/i18n";
 
 /** This page is the QR target printed on every packet: big text, works with messy hands. */
@@ -16,7 +18,12 @@ export async function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/recipe/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
   const kit = await getKit(slug);
-  return kit ? { title: `How to cook ${kit.name.en}` } : {};
+  if (!kit) return {};
+  return {
+    title: `How to cook ${kit.name.en}`,
+    description: `Step-by-step ${kit.name.en} recipe for gas, induction and pressure cooker, made with the MasalaKit packet.`,
+    alternates: { canonical: `/recipe/${kit.slug}` },
+  };
 }
 
 function youtubeEmbed(url: string): string | null {
@@ -32,6 +39,7 @@ export default async function RecipePage(props: PageProps<"/recipe/[slug]">) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
+      <JsonLd data={recipeLd(kit)} />
       <p className="text-sm font-bold uppercase tracking-wider text-mirchi">
         <T k="kit.recipe" />
       </p>

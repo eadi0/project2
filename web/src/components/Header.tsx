@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { adminBackend } from "@/lib/admin";
+import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { T, useLang, type DictKey } from "@/lib/i18n";
 
@@ -14,6 +17,35 @@ const NAV: { href: string; k: DictKey; icon: string }[] = [
 
 function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
+}
+
+type NavLinkProps = { href: string; className: (active: boolean) => string; children: React.ReactNode };
+
+function ActiveLink({ href, className, children }: NavLinkProps) {
+  const pathname = usePathname();
+  return (
+    <Link href={href} className={className(isActive(pathname, href))} aria-current={isActive(pathname, href) ? "page" : undefined}>
+      {children}
+    </Link>
+  );
+}
+
+/**
+ * The pathname is request data on dynamic routes, so the highlighted state
+ * streams in; the plain link is part of the static shell.
+ */
+function NavLink(props: NavLinkProps) {
+  return (
+    <Suspense
+      fallback={
+        <Link href={props.href} className={props.className(false)}>
+          {props.children}
+        </Link>
+      }
+    >
+      <ActiveLink {...props} />
+    </Suspense>
+  );
 }
 
 export function LangToggle() {
@@ -55,15 +87,42 @@ function CartButton() {
   );
 }
 
+function LoginLink() {
+  const { user, loading } = useAuth();
+  if (loading || user) return null;
+  return (
+    <Link href="/login" className="hidden rounded-full px-3 py-2 text-sm font-bold text-mirchi hover:bg-cream-dark md:block">
+      <T k="nav.login" />
+    </Link>
+  );
+}
+
+/** shop staff get a shortcut to the admin panel */
+function AdminLink() {
+  const { user } = useAuth();
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    let live = true;
+    if (user) adminBackend.isAdmin().then((ok) => live && setAdmin(ok), () => {});
+    return () => {
+      live = false;
+    };
+  }, [user]);
+  if (!user || !admin) return null;
+  return (
+    <Link href="/admin" className="rounded-full bg-masala px-3 py-2 text-xs font-bold text-cream">
+      Admin
+    </Link>
+  );
+}
+
 export function Header() {
-  const pathname = usePathname();
   return (
     <header className="sticky top-0 z-30 border-b border-cream-dark bg-cream/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mirchi text-lg font-black text-haldi">
-            M
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- tiny SVG logo, nothing to optimise */}
+          <img src="/icons/logo.svg" alt="" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-lg font-extrabold">MasalaKit</span>
             <span className="block text-[11px] font-medium text-mirchi">
@@ -73,19 +132,21 @@ export function Header() {
         </Link>
         <nav className="hidden items-center gap-1 md:flex">
           {NAV.map((n) => (
-            <Link
+            <NavLink
               key={n.href}
               href={n.href}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                isActive(pathname, n.href) ? "bg-masala text-cream" : "hover:bg-cream-dark"
-              }`}
+              className={(active) =>
+                `rounded-full px-4 py-2 text-sm font-semibold transition ${active ? "bg-masala text-cream" : "hover:bg-cream-dark"}`
+              }
             >
               <T k={n.k} />
-            </Link>
+            </NavLink>
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <AdminLink />
           <LangToggle />
+          <LoginLink />
           <span className="hidden md:block">
             <CartButton />
           </span>
@@ -97,21 +158,21 @@ export function Header() {
 
 /** Thumb-reachable tab bar on phones. */
 export function BottomNav() {
-  const pathname = usePathname();
   const { count } = useCart();
   const items = [...NAV.slice(0, 3), { href: "/cart", k: "nav.cart" as const, icon: "🛒" }, NAV[3]];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-cream-dark bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
       <ul className="grid grid-cols-5">
         {items.map((n) => {
-          const active = isActive(pathname, n.href);
           return (
             <li key={n.href}>
-              <Link
+              <NavLink
                 href={n.href}
-                className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
-                  active ? "text-mirchi" : "text-masala-soft"
-                }`}
+                className={(active) =>
+                  `relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
+                    active ? "text-mirchi" : "text-masala-soft"
+                  }`
+                }
               >
                 <span className="text-xl" aria-hidden="true">
                   {n.icon}
@@ -122,7 +183,7 @@ export function BottomNav() {
                     {count}
                   </span>
                 )}
-              </Link>
+              </NavLink>
             </li>
           );
         })}

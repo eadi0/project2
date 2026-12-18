@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Serves } from "./types";
+import { DELIVERY_FEE, FREE_DELIVERY_ABOVE } from "./orders";
+import type { Kit, Serves } from "./types";
 
 export type CartLine = { slug: string; serves: Serves; qty: number };
 
-export const FREE_DELIVERY_ABOVE = 19900; // paise
-export const DELIVERY_FEE = 2900; // paise
+// delivery rules live in orders.ts (a plain module, so server pages can read them too)
+export { DELIVERY_FEE, FREE_DELIVERY_ABOVE } from "./orders";
 
 type Ctx = {
   lines: CartLine[];
@@ -73,4 +74,16 @@ export function useCart() {
   const ctx = useContext(CartContext);
   if (!ctx) throw new Error("useCart must be used inside CartProvider");
   return ctx;
+}
+
+/** Joins cart lines with catalog prices. Display only: the server recomputes totals. */
+export function priceCart(lines: CartLine[], kits: Kit[]) {
+  const rows = lines.flatMap((l) => {
+    const kit = kits.find((k) => k.slug === l.slug);
+    const variant = kit?.variants.find((v) => v.serves === l.serves);
+    return kit && variant ? [{ ...l, kit, price: variant.price }] : [];
+  });
+  const subtotal = rows.reduce((s, r) => s + r.price * r.qty, 0);
+  const delivery = subtotal >= FREE_DELIVERY_ABOVE ? 0 : DELIVERY_FEE;
+  return { rows, subtotal, delivery, total: subtotal + delivery };
 }

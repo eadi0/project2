@@ -2,7 +2,7 @@ import Link from "next/link";
 import { L, T } from "@/lib/i18n";
 import { rupees } from "@/lib/format";
 import type { Kit } from "@/lib/types";
-import { Packet } from "./Packet";
+import { KitVisual } from "./Packet";
 import { CookTime, SpiceLevel, VegMark } from "./KitMeta";
 
 export function KitCard({ kit }: { kit: Kit }) {
@@ -13,7 +13,7 @@ export function KitCard({ kit }: { kit: Kit }) {
       className="group flex flex-col rounded-2xl border border-cream-dark bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-mirchi"
     >
       <div className="relative rounded-xl bg-haldi-soft/60 py-4">
-        <Packet kit={kit} />
+        <KitVisual kit={kit} />
         {kit.bestseller && (
           <span className="absolute left-2 top-2 rounded-full bg-mirchi px-2 py-0.5 text-[10px] font-bold uppercase text-white">
             ★ Bestseller

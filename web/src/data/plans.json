@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "starter",
+    "name": { "en": "Starter Box", "hi": "स्टार्टर बॉक्स" },
+    "kitsPerWeek": 3,
+    "serves": 1,
+    "discountPct": 10
+  },
+  {
+    "slug": "student",
+    "name": { "en": "Student Box", "hi": "स्टूडेंट बॉक्स" },
+    "kitsPerWeek": 5,
+    "serves": 1,
+    "discountPct": 15
+  },
+  {
+    "slug": "roommates",
+    "name": { "en": "Roommates Box", "hi": "रूममेट्स बॉक्स" },
+    "kitsPerWeek": 5,
+    "serves": 2,
+    "discountPct": 15
+  }
+]

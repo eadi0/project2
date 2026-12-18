@@ -5,6 +5,7 @@ import { useCart } from "@/lib/cart";
 import { discountPct, freshQty, rupees } from "@/lib/format";
 import { ServesLabel, T, useLang } from "@/lib/i18n";
 import type { Kit, Serves } from "@/lib/types";
+import { track } from "@/lib/analytics";
 
 /** Size picker + price + add to cart + scaled "you need" list (they share the size). */
 export function KitPurchase({ kit }: { kit: Kit }) {
@@ -17,6 +18,7 @@ export function KitPurchase({ kit }: { kit: Kit }) {
 
   function onAdd() {
     add(kit.slug, serves);
+    track("Add to cart", { kit: kit.slug, serves });
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
   }
@@ -58,7 +60,7 @@ export function KitPurchase({ kit }: { kit: Kit }) {
         {off > 0 && (
           <>
             <span className="text-masala-soft line-through">{rupees(variant.mrp)}</span>
-            <span className="rounded-md bg-leaf/10 px-2 py-0.5 text-sm font-bold text-leaf">
+            <span className="rounded-md bg-leaf px-2 py-0.5 text-sm font-bold text-white">
               {off}% <T k="kit.off" />
             </span>
           </>

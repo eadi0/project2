@@ -30,9 +30,19 @@ export type Kit = {
   color: string;
   bestseller: boolean;
   videoUrl: string | null;
+  /** product photo (https); the drawn packet is shown when there is none */
+  imageUrl?: string | null;
   inside: Bi[];
   /** fresh ingredients for ONE person; multiplied by serves in the UI */
   youNeed: FreshItem[];
   recipe: Record<CookMethod, Bi[]>;
   variants: Variant[];
+};
+
+export type Plan = {
+  slug: string;
+  name: Bi;
+  kitsPerWeek: number;
+  serves: Serves;
+  discountPct: number;
 };
