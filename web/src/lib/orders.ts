@@ -8,6 +8,8 @@ export type OrderStatus = "placed" | "confirmed" | "packed" | "shipped" | "out_f
 export const TRACK_STEPS: OrderStatus[] = ["placed", "confirmed", "packed", "shipped", "out_for_delivery", "delivered"];
 
 export const COD_LIMIT = 100000; // paise, also enforced in place_order()
+export const FREE_DELIVERY_ABOVE = 19900; // paise, also in place_order()
+export const DELIVERY_FEE = 2900; // paise, also in place_order()
 
 export type Address = {
   id?: string;

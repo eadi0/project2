@@ -7,6 +7,7 @@ import { T } from "@/lib/i18n";
 export const metadata: Metadata = {
   title: "Student weekly box",
   description: "3 or 5 masala kits every week, delivered free to your hostel or PG. Save up to 15%. Skip or pause anytime.",
+  alternates: { canonical: "/student-box" },
 };
 
 export default async function StudentBoxPage() {

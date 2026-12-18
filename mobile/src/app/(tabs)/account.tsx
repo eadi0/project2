@@ -1,12 +1,13 @@
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Alert, Linking, Platform, View } from "react-native";
+import { confirmAsk } from "~/components/forms";
 import { LangToggle } from "~/components/LangToggle";
 import { Button, Card, Row, Screen, Txt } from "~/components/ui";
 import { useAuth } from "~/lib/auth";
-import { backend } from "~/lib/backend";
+import { backend, BackendError } from "~/lib/backend";
 import { IS_LIVE, SITE_URL, SUPPORT_WHATSAPP } from "~/lib/config";
-import { T, useT } from "~/lib/i18n";
+import { errorKey, T, useT } from "~/lib/i18n";
 import { C } from "~/lib/theme";
 
 export default function Account() {
@@ -22,6 +23,21 @@ export default function Account() {
       { text: t("app.no"), style: "cancel" },
       { text: t("app.yes"), style: "destructive", onPress: () => backend.signOut() },
     ]);
+  };
+
+  // Play Store and App Store both require deleting the account from inside the app
+  const deleteAccount = async () => {
+    if (!(await confirmAsk(`${t("del.what")}\n\n${t("del.confirm")}`, t("del.button"), t("app.no")))) return;
+    try {
+      await backend.deleteAccount();
+      const done = t("del.done");
+      if (Platform.OS === "web") window.alert(done);
+      else Alert.alert("", done);
+    } catch (e) {
+      const msg = t(errorKey(e instanceof BackendError ? e.code : "UNKNOWN"));
+      if (Platform.OS === "web") window.alert(msg);
+      else Alert.alert("", msg);
+    }
   };
 
   return (
@@ -62,8 +78,13 @@ export default function Account() {
           <Button tone="ghost" label={<>💬 <T k="acc.help" /></>} onPress={() => Linking.openURL(`https://wa.me/${SUPPORT_WHATSAPP}`)} />
         )}
         <Button tone="ghost" label={<>🌐 <T k="acc.website" /></>} onPress={() => WebBrowser.openBrowserAsync(SITE_URL)} />
+        <Button tone="ghost" label={<>📄 <T k="acc.policies" /></>} onPress={() => WebBrowser.openBrowserAsync(`${SITE_URL}/terms`)} />
         {user && <Button tone="ghost" label={<T k="auth.logout" />} onPress={logout} />}
       </View>
+
+      {user && (
+        <Button tone="ghost" label={<>🗑️ <T k="del.title" /></>} onPress={deleteAccount} />
+      )}
 
       {!IS_LIVE && (
         <Txt size={13} center color={C.masalaSoft}>

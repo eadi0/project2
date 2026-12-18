@@ -155,6 +155,11 @@ export const liveBackend: Backend = {
   async signOut() {
     await sb().auth.signOut();
   },
+  async deleteAccount() {
+    await api("/api/account/delete", {});
+    // the login no longer exists on the server: just forget it here
+    await sb().auth.signOut({ scope: "local" });
+  },
 
   async listAddresses() {
     const user = await this.getUser();

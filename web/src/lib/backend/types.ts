@@ -28,6 +28,8 @@ export interface Backend {
   sendOtp(phone: string): Promise<void>;
   verifyOtp(phone: string, code: string): Promise<AppUser>;
   signOut(): Promise<void>;
+  /** removes the account; old orders stay for tax records without name, phone or street */
+  deleteAccount(): Promise<void>;
 
   listAddresses(): Promise<Address[]>;
   saveAddress(a: Address): Promise<Address>;

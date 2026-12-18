@@ -5,7 +5,7 @@ import type { CookMethod, Kit, Plan, Serves } from "./types";
  * server) and the mobile app (read in the app).
  */
 export const KIT_COLUMNS =
-  "slug,name_en,name_hi,tagline_en,tagline_hi,description_en,description_hi,category,is_veg,spice_level,cook_minutes,color,is_bestseller,video_url,inside,you_need,product_variants(serves,price,mrp),recipe_steps(method,position,text_en,text_hi)";
+  "slug,name_en,name_hi,tagline_en,tagline_hi,description_en,description_hi,category,is_veg,spice_level,cook_minutes,color,is_bestseller,video_url,image_url,inside,you_need,product_variants(serves,price,mrp),recipe_steps(method,position,text_en,text_hi)";
 
 export const PLAN_COLUMNS = "slug,name_en,name_hi,kits_per_week,serves,discount_pct";
 
@@ -24,6 +24,7 @@ type KitRow = {
   color: string;
   is_bestseller: boolean;
   video_url: string | null;
+  image_url: string | null;
   inside: Kit["inside"];
   you_need: Kit["youNeed"];
   product_variants: { serves: number; price: number; mrp: number }[];
@@ -49,6 +50,7 @@ export function toKit(p: KitRow): Kit {
     color: p.color,
     bestseller: p.is_bestseller,
     videoUrl: p.video_url,
+    imageUrl: p.image_url,
     inside: p.inside,
     youNeed: p.you_need,
     recipe,

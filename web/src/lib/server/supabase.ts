@@ -45,6 +45,8 @@ export function dbErrorCode(message: string | undefined): { code: string; detail
     "ALREADY_SUBSCRIBED",
     "NO_SUBSCRIPTION",
     "NOT_ACTIVE",
+    "OPEN_ORDERS",
+    "ADMIN_ACCOUNT",
   ];
   const [code, detail] = (message ?? "").split(":", 2);
   return known.includes(code) ? { code, detail } : { code: "UNKNOWN" };

@@ -165,6 +165,25 @@ export const demoBackend: Backend = {
     save(s);
     emit(null);
   },
+  async deleteAccount() {
+    await wait();
+    const s = load();
+    const id = s.user?.id;
+    if (!id) throw new BackendError("NOT_SIGNED_IN");
+    if (s.user?.phone === DEMO_ADMIN_PHONE) throw new BackendError("ADMIN_ACCOUNT");
+    // mirrors delete_my_account()
+    const mine = s.orders.filter((o) => o.userId === id);
+    if (mine.some((o) => !["delivered", "cancelled"].includes(o.status) || (o.status === "cancelled" && o.paymentStatus === "paid")))
+      throw new BackendError("OPEN_ORDERS");
+    const strip = (a: Address) => ({ city: a.city, pincode: a.pincode }) as Address;
+    for (const o of mine) Object.assign(o, { userId: "deleted", address: strip(o.address) });
+    for (const sub of s.subs ?? [])
+      if (sub.userId === id) Object.assign(sub, { userId: "deleted", status: "cancelled", address: strip(sub.address) });
+    s.addresses = s.addresses.filter((a) => a.userId !== id);
+    s.user = null;
+    save(s);
+    emit(null);
+  },
 
   async listAddresses() {
     const s = load();

@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
 import { KitCard } from "@/components/KitCard";
 import { Packet } from "@/components/Packet";
 import { getKits } from "@/lib/catalog";
 import { T, type DictKey } from "@/lib/i18n";
+import { organizationLd } from "@/lib/seo";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS: { n: number; t: DictKey; d: DictKey; icon: string }[] = [
   { n: 1, t: "how.1.t", d: "how.1.d", icon: "🍛" },
@@ -17,6 +22,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <JsonLd data={organizationLd()} />
       {/* Hero */}
       <section className="spice-dots overflow-hidden">
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:py-16">

@@ -18,7 +18,7 @@ export function RecipeQR({ slug }: { slug: string }) {
   if (!origin) return <div className="h-[120px] w-[120px] rounded-lg bg-cream-dark" />;
   return (
     <QRCodeSVG
-      value={`${origin}/recipe/${slug}`}
+      value={`${origin}/recipe/${slug}?ref=qr`}
       size={120}
       fgColor="#4a2617"
       bgColor="#ffffff"

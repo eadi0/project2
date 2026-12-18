@@ -24,6 +24,7 @@ const PRODUCT_FIELDS: Record<string, string> = {
   cookMinutes: "Cooking time must be 1-240 minutes.",
   color: "Packet colour must look like #E0712C.",
   videoUrl: "Video link must start with https://",
+  imageUrl: "Photo link must start with https://",
   price: "Every size needs a price, and MRP can't be below the price.",
   sizes: "A size that was sold before can't be removed. Set its stock to 0 instead.",
   shape: "Something in the form is missing. Refresh and try again.",

@@ -277,6 +277,17 @@ export const DICT = {
   "recipe.awake": { en: "Screen stays on while you cook.", hi: "खाना बनाते समय स्क्रीन बंद नहीं होगी।" },
   "recipe.watch": { en: "Watch recipe video", hi: "रेसिपी वीडियो देखें" },
   "pay.checking": { en: "Checking your payment…", hi: "पेमेंट चेक हो रहा है…" },
+  "acc.policies": { en: "Terms, privacy & refunds", hi: "नियम, प्राइवेसी और रिफ़ंड" },
+  "err.OPEN_ORDERS": { en: "You have an order on its way (or a refund pending). Delete your account after it's delivered or cancelled.", hi: "आपका एक ऑर्डर रास्ते में है (या रिफ़ंड बाकी है)। डिलीवर या रद्द होने के बाद अकाउंट डिलीट करें।" },
+  "err.ADMIN_ACCOUNT": { en: "Shop admin accounts can't be deleted from here.", hi: "दुकान के एडमिन अकाउंट यहाँ से डिलीट नहीं होते।" },
+  "del.title": { en: "Delete account", hi: "अकाउंट डिलीट करें" },
+  "del.what": { en: "This deletes your login, saved addresses and student box. Old orders are kept for tax records, but without your name, phone or street.", hi: "इससे आपका लॉगिन, सेव पते और स्टूडेंट बॉक्स हट जाएँगे। पुराने ऑर्डर टैक्स रिकॉर्ड के लिए रहेंगे, पर आपके नाम, फ़ोन या गली के बिना।" },
+  "del.confirm": { en: "Delete your MasalaKit account? This can't be undone.", hi: "अपना MasalaKit अकाउंट डिलीट करें? यह वापस नहीं होगा।" },
+  "del.type": { en: "Type DELETE to confirm", hi: "पक्का करने के लिए DELETE लिखें" },
+  "del.button": { en: "Delete my account", hi: "मेरा अकाउंट डिलीट करें" },
+  "del.done": { en: "Your account has been deleted. Thank you for cooking with us.", hi: "आपका अकाउंट डिलीट हो गया। हमारे साथ खाना बनाने के लिए शुक्रिया।" },
+  "del.login": { en: "Log in to delete your account", hi: "अकाउंट डिलीट करने के लिए लॉगिन करें" },
+  "app.install": { en: "Install the app", hi: "ऐप इंस्टॉल करें" },
   "footer.made": { en: "Made for hostels, PGs and first kitchens.", hi: "हॉस्टल, पीजी और पहली रसोई के लिए।" },
 } satisfies Record<string, Bi>;
 

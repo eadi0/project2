@@ -1,12 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { DELIVERY_FEE, FREE_DELIVERY_ABOVE } from "./orders";
 import type { Kit, Serves } from "./types";
 
 export type CartLine = { slug: string; serves: Serves; qty: number };
 
-export const FREE_DELIVERY_ABOVE = 19900; // paise
-export const DELIVERY_FEE = 2900; // paise
+// delivery rules live in orders.ts (a plain module, so server pages can read them too)
+export { DELIVERY_FEE, FREE_DELIVERY_ABOVE } from "./orders";
 
 type Ctx = {
   lines: CartLine[];

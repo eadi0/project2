@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { discountPct, rupees } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/orders";
 import type { Kit } from "@/lib/types";
@@ -38,6 +38,20 @@ export function Packet({ kit, size = 90 }: { kit: Kit; size?: number }) {
         MASALAKIT
       </Txt>
     </View>
+  );
+}
+
+/** the kit's photo when it has one, else the drawn packet */
+export function KitVisual({ kit, size = 90 }: { kit: Kit; size?: number }) {
+  if (!kit.imageUrl) return <Packet kit={kit} size={size} />;
+  const side = size * 1.25;
+  return (
+    <Image
+      source={{ uri: kit.imageUrl }}
+      accessibilityLabel={`${kit.name.en} masala kit`}
+      style={{ width: side, height: side, borderRadius: radius.md, backgroundColor: C.creamDark }}
+      resizeMode="cover"
+    />
   );
 }
 
@@ -84,7 +98,7 @@ export function KitCard({ kit }: { kit: Kit }) {
       })}
     >
       <View style={{ alignItems: "center", backgroundColor: C.haldiSoft, borderRadius: 12, paddingVertical: 14 }}>
-        <Packet kit={kit} size={64} />
+        <KitVisual kit={kit} size={64} />
         {kit.bestseller && (
           <View style={{ position: "absolute", top: 6, left: 6, backgroundColor: C.mirchi, borderRadius: radius.pill, paddingHorizontal: 8 }}>
             <Txt size={11} w="bold" color={C.white}>

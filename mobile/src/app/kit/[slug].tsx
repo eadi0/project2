@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { useCart } from "@/lib/cart";
 import { discountPct, freshQty, rupees } from "@/lib/format";
 import { COOK_METHODS, type CookMethod, type Serves } from "@/lib/types";
-import { Packet, Spice, VegMark } from "~/components/kit";
+import { KitVisual, Spice, VegMark } from "~/components/kit";
 import { Button, Card, Chip, Row, Screen, Txt } from "~/components/ui";
 import { useKit } from "~/lib/catalog";
 import { L, T, useLang, useServes, useT } from "~/lib/i18n";
@@ -43,7 +43,7 @@ export default function KitScreen() {
       <Stack.Screen options={{ title: kit.name[lang] }} />
       <Screen>
         <View style={{ alignItems: "center", backgroundColor: C.haldiSoft, borderRadius: radius.lg, paddingVertical: 28 }}>
-          <Packet kit={kit} size={120} />
+          <KitVisual kit={kit} size={160} />
         </View>
         <Row style={{ flexWrap: "wrap", gap: 12 }}>
           <VegMark isVeg={kit.isVeg} />

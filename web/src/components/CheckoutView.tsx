@@ -11,6 +11,7 @@ import { errorKey, L, ServesLabel, T, useLang, type DictKey } from "@/lib/i18n";
 import { COD_LIMIT, type PaymentMethod } from "@/lib/orders";
 import type { Kit } from "@/lib/types";
 import { usePayment } from "@/lib/usePayment";
+import { track } from "@/lib/analytics";
 import { PaymentPicker, useAddressPicker } from "./AddressPicker";
 
 function Checkout({ kits }: { kits: Kit[] }) {
@@ -58,6 +59,7 @@ function Checkout({ kits }: { kits: Kit[] }) {
       });
       // the order exists from here on, even if paying fails: it can be paid from the order page
       setFrozen(priced);
+      track("Purchase", { payment: method, kits: rows.length }, total);
       clear();
       if (res.payment) await pay(res.orderId, res.payment, user!.phone);
       router.push(`/orders/${res.orderId}?placed=1`);

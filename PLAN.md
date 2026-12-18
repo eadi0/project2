@@ -51,6 +51,8 @@ project2/
 | `/student-box` | Weekly kit box: pick a plan (3 or 5 kits), kits, delivery day, start | 3 ✅ |
 | `/student-box/manage` | My box: change kits, skip a week, pause/resume, cancel, pay this week | 3 ✅ |
 | `/account` | Profile, saved addresses | later |
+| `/account/delete` | Delete account (also the Play Store deletion URL) | 6 ✅ |
+| `/contact`, `/terms`, `/privacy`, `/refund-policy`, `/shipping-policy` | Legal pages | 6 ✅ |
 
 ### Admin (`/admin`, role = admin only)
 | Route | Page | Step |
@@ -92,7 +94,9 @@ Money is stored in **paise** (integers) everywhere.
 3. **Student box subscription** — plans, kit picker, Razorpay subscriptions, pause/skip.
 4. **Admin panel** — products, variants/stock, orders, subscriptions.
 5. **Mobile app** ✅ — Expo app with the same features.
-6. **Launch** — real photos, videos, SEO, analytics, PWA install, legal pages (FSSAI no., refund policy).
+6. **Launch** ✅ — SEO (sitemap, share images, Google data), analytics, PWA install, brand icons,
+   legal pages (FSSAI no., refund policy), product photos, account deletion, launch checklist
+   (`LAUNCH.md`). Real photos, videos and business details come from the owner.
 
 ## 6. Design
 

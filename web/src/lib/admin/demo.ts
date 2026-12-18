@@ -44,6 +44,7 @@ function validate(k: AdminKit) {
   if (!(k.cookMinutes >= 1 && k.cookMinutes <= 240)) throw new BackendError("INVALID_PRODUCT", "cookMinutes");
   if (!/^#[0-9A-Fa-f]{6}$/.test(k.color)) throw new BackendError("INVALID_PRODUCT", "color");
   if (k.videoUrl && !k.videoUrl.startsWith("https://")) throw new BackendError("INVALID_PRODUCT", "videoUrl");
+  if (k.imageUrl && !k.imageUrl.startsWith("https://")) throw new BackendError("INVALID_PRODUCT", "imageUrl");
   const sizes = k.variants.map((v) => v.serves);
   if (!sizes.length || new Set(sizes).size !== sizes.length || k.variants.some((v) => !(v.price > 0) || v.mrp < v.price)) {
     throw new BackendError("INVALID_PRODUCT", "price");

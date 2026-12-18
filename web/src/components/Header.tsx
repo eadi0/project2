@@ -121,9 +121,8 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-cream-dark bg-cream/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mirchi text-lg font-black text-haldi">
-            M
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- tiny SVG logo, nothing to optimise */}
+          <img src="/icons/logo.svg" alt="" width={36} height={36} className="h-9 w-9" />
           <span className="leading-tight">
             <span className="block text-lg font-extrabold">MasalaKit</span>
             <span className="block text-[11px] font-medium text-mirchi">

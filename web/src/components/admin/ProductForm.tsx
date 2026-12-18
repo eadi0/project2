@@ -23,6 +23,7 @@ export function emptyKit(): AdminKit {
     bestseller: false,
     active: false,
     videoUrl: null,
+    imageUrl: null,
     inside: [{ en: "", hi: "" }],
     youNeed: [],
     recipe: { gas: [{ en: "", hi: "" }], induction: [], cooker: [] },
@@ -152,7 +153,7 @@ export function ProductForm({
         stock: old?.stock ?? 0,
       };
     });
-    const ok = await run(() => adminBackend.saveProduct({ ...kit, videoUrl: kit.videoUrl?.trim() || null, variants }, isNew));
+    const ok = await run(() => adminBackend.saveProduct({ ...kit, videoUrl: kit.videoUrl?.trim() || null, imageUrl: kit.imageUrl?.trim() || null, variants }, isNew));
     if (ok) onDone(true);
   }
 
@@ -228,6 +229,14 @@ export function ProductForm({
             value={kit.videoUrl ?? ""}
             onChange={(e) => set({ videoUrl: e.target.value })}
             placeholder="https://youtube.com/…"
+            className={inputCls}
+          />
+        </Field>
+        <Field label="Photo link" hint="Square photo, https. Empty = drawn packet. Upload in Supabase → Storage → kit-photos and paste its public URL.">
+          <input
+            value={kit.imageUrl ?? ""}
+            onChange={(e) => set({ imageUrl: e.target.value })}
+            placeholder="https://…/kit-photos/paneer.jpg"
             className={inputCls}
           />
         </Field>

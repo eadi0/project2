@@ -25,7 +25,7 @@ async function refreshShop(slug: string) {
 
 const PRODUCT_COLUMNS =
   "slug,name_en,name_hi,tagline_en,tagline_hi,description_en,description_hi,category,is_veg,spice_level,cook_minutes,color," +
-  "is_bestseller,is_active,video_url,inside,you_need,sort_order," +
+  "is_bestseller,is_active,video_url,image_url,inside,you_need,sort_order," +
   "product_variants(serves,price,mrp,stock,sku),recipe_steps(method,position,text_en,text_hi)";
 
 type ProductRow = {
@@ -44,6 +44,7 @@ type ProductRow = {
   is_bestseller: boolean;
   is_active: boolean;
   video_url: string | null;
+  image_url: string | null;
   inside: AdminKit["inside"];
   you_need: AdminKit["youNeed"];
   product_variants: { serves: Serves; price: number; mrp: number; stock: number; sku: string }[];
@@ -68,6 +69,7 @@ function toKit(p: ProductRow): AdminKit {
     bestseller: p.is_bestseller,
     active: p.is_active,
     videoUrl: p.video_url,
+    imageUrl: p.image_url,
     inside: p.inside,
     youNeed: p.you_need,
     recipe,

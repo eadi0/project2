@@ -100,7 +100,7 @@ create table recipe_steps (
 create table orders (
   id                   uuid primary key default gen_random_uuid(),
   order_no             bigint generated always as identity (start with 10001) unique,
-  user_id              uuid not null references profiles,
+  user_id              uuid references profiles on delete set null,  -- null once the customer deletes their account
   status               order_status not null default 'placed',
   payment_method       payment_method not null,
   payment_status       payment_status not null default 'pending',
@@ -153,7 +153,7 @@ create table subscription_plans (
 
 create table subscriptions (
   id               uuid primary key default gen_random_uuid(),
-  user_id          uuid not null references profiles,
+  user_id          uuid references profiles on delete set null,
   plan_id          uuid not null references subscription_plans,
   status           sub_status not null default 'active',
   payment_method   payment_method not null,
@@ -718,6 +718,9 @@ begin
   if nullif(p->>'videoUrl', '') is not null and p->>'videoUrl' !~ '^https://' then
     raise exception 'INVALID_PRODUCT:videoUrl';
   end if;
+  if nullif(p->>'imageUrl', '') is not null and p->>'imageUrl' !~ '^https://[^\s"<>]+$' then
+    raise exception 'INVALID_PRODUCT:imageUrl';
+  end if;
   if jsonb_typeof(p->'inside') <> 'array' or jsonb_typeof(p->'youNeed') <> 'array'
      or jsonb_typeof(p->'recipe') <> 'object' or jsonb_typeof(p->'variants') <> 'array' then
     raise exception 'INVALID_PRODUCT:shape';
@@ -757,6 +760,7 @@ begin
     cook_minutes = (p->>'cookMinutes')::smallint,
     color = p->>'color',
     video_url = nullif(p->>'videoUrl', ''),
+    image_url = nullif(p->>'imageUrl', ''),
     inside = p->'inside',
     you_need = p->'youNeed',
     is_bestseller = coalesce((p->>'bestseller')::boolean, false),
@@ -795,6 +799,31 @@ begin
   return generate_box_orders();
 end $$;
 
+-- "Delete my account" step 1 (the server then deletes the auth user, which removes the profile).
+-- Orders stay for tax records, without the name, phone or street; addresses go.
+create function delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'NOT_SIGNED_IN'; end if;
+  if exists (select 1 from profiles where id = uid and role = 'admin') then
+    raise exception 'ADMIN_ACCOUNT';
+  end if;
+  -- an order still on its way, or a cancelled paid order not refunded yet
+  if exists (select 1 from orders where user_id = uid
+             and (status not in ('delivered', 'cancelled')
+                  or (status = 'cancelled' and payment_status = 'paid'))) then
+    raise exception 'OPEN_ORDERS';
+  end if;
+  update subscriptions set status = 'cancelled' where user_id = uid and status <> 'cancelled';
+  update subscriptions set address = jsonb_build_object('city', address->>'city', 'pincode', address->>'pincode')
+    where user_id = uid;
+  update orders set address = jsonb_build_object('city', address->>'city', 'pincode', address->>'pincode')
+    where user_id = uid;
+  delete from addresses where user_id = uid;
+  update profiles set name = null, phone = null where id = uid;
+end $$;
+
 -- function permissions: Postgres lets everyone execute new functions by default
 revoke execute on function cart_lines(jsonb), restock_order(uuid), log_order_event(),
   mark_order_paid(text, text), mark_payment_failed(text), release_stale_orders(),
@@ -804,11 +833,11 @@ revoke execute on function cart_lines(jsonb), restock_order(uuid), log_order_eve
   skip_next_box(), pause_box(), resume_box(), cancel_box(), generate_box_orders(),
   require_admin(), admin_dashboard(), admin_set_order_status(uuid, order_status, text), admin_mark_refunded(uuid),
   admin_add_stock(text, int), admin_set_stock(text, int), admin_save_product(jsonb, boolean),
-  admin_set_product_active(text, boolean), admin_generate_box_orders()
+  admin_set_product_active(text, boolean), admin_generate_box_orders(), delete_my_account()
   from public, anon, authenticated;
 grant execute on function place_order(jsonb, jsonb, payment_method), cancel_my_order(uuid),
   create_subscription(text, text[], int, jsonb, payment_method), update_box_kits(text[]),
-  skip_next_box(), pause_box(), resume_box(), cancel_box(),
+  skip_next_box(), pause_box(), resume_box(), cancel_box(), delete_my_account(),
   -- admin_* check is_admin() themselves
   admin_dashboard(), admin_set_order_status(uuid, order_status, text), admin_mark_refunded(uuid),
   admin_add_stock(text, int), admin_set_stock(text, int), admin_save_product(jsonb, boolean),

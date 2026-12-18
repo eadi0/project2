@@ -87,6 +87,14 @@ function Orders() {
           </li>
         ))}
       </ul>
+
+      {orders && (
+        <p className="mt-10 text-center text-sm">
+          <Link href="/account/delete" className="text-masala-soft underline">
+            <T k="del.title" />
+          </Link>
+        </p>
+      )}
     </>
   );
 }

@@ -86,19 +86,25 @@ function OrderCard({ order, onChange }: { order: Order; onChange: () => void }) 
         </p>
       )}
 
-      <div className="text-sm">
-        <p className="font-bold">
-          {a.name} ·{" "}
-          <a href={`tel:+91${a.phone}`} className="text-mirchi underline">
-            {a.phone}
-          </a>
+      {a.name ? (
+        <div className="text-sm">
+          <p className="font-bold">
+            {a.name} ·{" "}
+            <a href={`tel:+91${a.phone}`} className="text-mirchi underline">
+              {a.phone}
+            </a>
+          </p>
+          <p className="text-masala-soft">
+            {a.label ? `${a.label}: ` : ""}
+            {a.line1}
+            {a.line2 ? `, ${a.line2}` : ""}, {a.city} {a.pincode}
+          </p>
+        </div>
+      ) : (
+        <p className="text-sm text-masala-soft">
+          Deleted account · {a.city} {a.pincode}
         </p>
-        <p className="text-masala-soft">
-          {a.label ? `${a.label}: ` : ""}
-          {a.line1}
-          {a.line2 ? `, ${a.line2}` : ""}, {a.city} {a.pincode}
-        </p>
-      </div>
+      )}
 
       <ul className="rounded-xl bg-cream px-3 py-2 text-sm">
         {order.items.map((i) => (

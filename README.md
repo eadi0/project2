@@ -24,6 +24,7 @@ the full flow before any accounts exist.
 ### 1. Supabase
 1. Create a project at supabase.com.
 2. SQL editor: run `supabase/schema.sql`, then `supabase/seed.sql`.
+   A database created before step 6: run `supabase/upgrade-step6.sql` once instead.
 3. Authentication → Providers → **Phone**: enable it and connect an SMS provider
    (MSG91 or Twilio). For Indian numbers, register a DLT template with your SMS provider.
 4. Database → Extensions: enable `pg_cron`, then run
@@ -126,9 +127,40 @@ and fill in the Supabase URL + anon key and the website URL.
 - **Builds for the stores:** `npm install -g eas-cli`, `eas login`, `eas build:configure`,
   then `eas build -p android` (Play Store AAB) and `eas build -p ios`. Set the same
   `EXPO_PUBLIC_*` values as EAS environment variables. App id: `in.masalakit.app`.
-- The app's icon and splash are still Expo's placeholders; replace `mobile/assets/*`
-  before publishing (step 6).
+- Icons and splash come from `npm run icons` in `web/` (see Launch). `eas.json` has
+  `preview` (APK to share) and `production` (store) profiles.
 - Checks: `npx tsc --noEmit` and `npx expo lint` in `mobile/`.
+
+## Launch (step 6)
+
+The full to-do list for opening the shop is in [`LAUNCH.md`](LAUNCH.md).
+
+- **Business details:** `web/src/lib/site.ts` holds legal name, address, FSSAI number,
+  GSTIN, contacts. They start as `TODO:` (shown highlighted on the policy pages).
+  `npm run launch-check` lists everything still missing: TODOs, env variables, test
+  Razorpay keys, http site URL.
+- **Policy pages:** `/contact`, `/shipping-policy`, `/refund-policy`, `/terms`, `/privacy`,
+  linked from the footer. Fees and limits come from the code, so they stay correct.
+- **Account deletion:** `/account/delete` on the website and Account → Delete account
+  in the app. It refuses while an order is on its way or a refund is pending. Otherwise it:
+  - cancels the student box and deletes saved addresses;
+  - removes name, phone and street from old orders (kept for tax);
+  - deletes the login (`/api/account/delete`, needs `SUPABASE_SERVICE_ROLE_KEY`).
+- **SEO:** `sitemap.xml` and `robots.txt`, a canonical link on each page, and generated
+  share images (`opengraph-image`). Google structured data: Organization, Product,
+  Breadcrumb, and Recipe on the recipe pages.
+- **PWA:** `manifest.webmanifest` plus icons; an "Install the app" button shows in the
+  footer on Android Chrome.
+- **Icons:** `npm run icons` redraws every web and app icon from one SVG in
+  `web/scripts/brand-icons.mjs` (needs Playwright).
+- **Analytics:** set `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` for cookie-free Plausible. Events:
+  - `Add to cart`, `Checkout`, `Box started`, `App installed`;
+  - `Purchase`, with revenue.
+
+  QR scans arrive with `?ref=qr`.
+- **Photos:** Admin → Products → Photo link (an https link; best in a public Supabase
+  Storage bucket `kit-photos`, which Next.js then optimises). Kits without a photo keep
+  the drawn packet.
 
 ## Status
 
@@ -137,3 +169,4 @@ and fill in the Supabase URL + anon key and the website URL.
 - [x] Step 3: student weekly box: build a box, weekly orders, change kits / skip / pause / cancel
 - [x] Step 4: admin panel: dashboard + packing list, orders, products, stock, student boxes
 - [x] Step 5: Expo mobile app (Android + iOS): same features as the website, shares its code
+- [x] Step 6: launch: SEO, share images, analytics, PWA install, icons, policy pages, photos, account deletion, `LAUNCH.md`

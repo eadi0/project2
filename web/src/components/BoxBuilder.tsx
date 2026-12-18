@@ -10,6 +10,7 @@ import { errorKey, L, ServesLabel, T, useFormatDay, type DictKey } from "@/lib/i
 import { boxTotal, DELIVERY_DAYS, nextDeliveryDate, type PaymentMethod } from "@/lib/orders";
 import type { Kit, Plan } from "@/lib/types";
 import { usePayment } from "@/lib/usePayment";
+import { track } from "@/lib/analytics";
 import { PaymentPicker, useAddressPicker } from "./AddressPicker";
 import { KitPicker, priceFor } from "./KitPicker";
 
@@ -52,6 +53,7 @@ function StartBox({ draft, plan, total }: { draft: Draft; plan: Plan; total: num
         payment,
       });
       sessionStorage.removeItem(DRAFT_KEY);
+      track("Box started", { plan: plan.slug, payment }, total);
       if (res.payment) await pay(res.orderId, res.payment, user!.phone);
       router.push(`/orders/${res.orderId}?placed=1`);
     } catch (e) {
@@ -171,7 +173,7 @@ export function BoxBuilder({ kits, plans }: { kits: Kit[]; plans: Plan[] }) {
                 <span className="block text-sm text-masala-soft">
                   <ServesLabel serves={p.serves} />
                 </span>
-                <span className="mt-2 inline-block rounded-md bg-leaf/10 px-2 py-0.5 text-sm font-bold text-leaf">
+                <span className="mt-2 inline-block rounded-md bg-leaf px-2 py-0.5 text-sm font-bold text-white">
                   {p.discountPct}% <T k="bx.save" />
                 </span>
               </button>

@@ -246,10 +246,15 @@ function Detail({ id }: { id: string }) {
           📍 <T k="ord.deliverto" />
         </h2>
         <p className="mt-1">
-          <span className="font-semibold">{order.address.name}</span>, +91 {order.address.phone}
-          <br />
-          {order.address.line1}
-          {order.address.line2 ? `, ${order.address.line2}` : ""}, {order.address.city} {order.address.pincode}
+          {order.address.name && (
+            <>
+              <span className="font-semibold">{order.address.name}</span>, +91 {order.address.phone}
+              <br />
+              {order.address.line1}
+              {order.address.line2 ? `, ${order.address.line2}` : ""},{" "}
+            </>
+          )}
+          {order.address.city} {order.address.pincode}
         </p>
       </section>
 
